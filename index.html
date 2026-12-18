@@ -5215,6 +5215,8 @@ body.motion-ready .reveal-target[data-reveal-order="6"] { transition-delay: 480m
   }
 }
 </style>
+  <link rel="stylesheet" href="flight-preview.css">
+  <script defer src="flight-preview.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -5268,6 +5270,7 @@ body.motion-ready .reveal-target[data-reveal-order="6"] { transition-delay: 480m
       <div class="home-v2-actions">
         <a class="button primary" href="?page=technology" data-route="technology">기술</a>
         <a class="button secondary" href="?page=product" data-route="product">제품</a>
+        <button type="button" id="flight-launch" class="button secondary" aria-haspopup="dialog" aria-controls="flight-preview"><span aria-hidden="true">&#9654;</span>시뮬레이션</button>
         <a class="button secondary" href="?page=business" data-route="business">협력</a>
       </div>
     </div>
@@ -7130,6 +7133,8 @@ body.motion-ready .reveal-target[data-reveal-order="6"] { transition-delay: 480m
 
     window.addEventListener('popstate', function () {
       const params = new URLSearchParams(window.location.search);
+      if ((params.get('page') || 'home') === 'home' && document.querySelector('main[data-page="home"].is-active') &&
+          (history.state?.flightPreview || document.getElementById('flight-preview').open)) return;
       showPage(params.get('page') || 'home', false, params.get('section'));
     });
 
@@ -7137,5 +7142,11 @@ body.motion-ready .reveal-target[data-reveal-order="6"] { transition-delay: 480m
     showPage(params.get('page') || 'home', false, params.get('section'));
   })();
 </script>
+<dialog id="flight-preview" aria-labelledby="flight-title">
+  <div class="flight-toolbar">
+    <button type="button" autofocus>&larr; 홈으로</button>
+    <strong id="flight-title">LAMBDA 비행 시뮬레이션</strong>
+  </div>
+</dialog>
 </body>
 </html>

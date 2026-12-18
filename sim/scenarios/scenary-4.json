@@ -1,0 +1,251 @@
+{
+  "id": "scenary-4",
+  "name": "Scenary 4",
+  "icao": "SHONAN",
+  "startPad": {
+    "name": "코시고에 랏코 공원 건널목",
+    "lat": 35.30676,
+    "lon": 139.50199,
+    "ground_m": 12.5,
+    "hdg_deg": 175
+  },
+  "endPad": {
+    "name": "오후나 LUMINE WING 옥상",
+    "lat": 35.35267,
+    "lon": 139.531473,
+    "ground_m": 47.2,
+    "hdg_deg": 173
+  },
+  "roundTrip": true,
+  "waypoints": [
+    {
+      "name": "프로파일 지점 1 (지형 추종)",
+      "lat": 35.305327,
+      "lon": 139.502144,
+      "alt_m": 46.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 2 (지형 추종)",
+      "lat": 35.301922,
+      "lon": 139.502509,
+      "alt_m": 48.7,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "사가미만 진입 (정면 해상)",
+      "lat": 35.300041,
+      "lon": 139.50271,
+      "alt_m": 57.9,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 3 (지형 추종)",
+      "lat": 35.302083,
+      "lon": 139.500071,
+      "alt_m": 74.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 4 (지형 추종)",
+      "lat": 35.304434,
+      "lon": 139.497032,
+      "alt_m": 74.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 5 (지형 추종)",
+      "lat": 35.305548,
+      "lon": 139.495593,
+      "alt_m": 90.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 6 (지형 추종)",
+      "lat": 35.309384,
+      "lon": 139.490635,
+      "alt_m": 90.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "쇼난에노시마역(종착역)",
+      "lat": 35.311723,
+      "lon": 139.487612,
+      "alt_m": 97.6,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 7 (지형 추종)",
+      "lat": 35.312476,
+      "lon": 139.488876,
+      "alt_m": 107.2,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "메지로야마시타",
+      "lat": 35.313987,
+      "lon": 139.491414,
+      "alt_m": 107.7,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 8 (지형 추종)",
+      "lat": 35.314308,
+      "lon": 139.491874,
+      "alt_m": 111.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "가타세야마",
+      "lat": 35.317266,
+      "lon": 139.496108,
+      "alt_m": 111.7,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 9 (지형 추종)",
+      "lat": 35.317413,
+      "lon": 139.496678,
+      "alt_m": 115.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "니시카마쿠라",
+      "lat": 35.319383,
+      "lon": 139.504306,
+      "alt_m": 119.4,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 10 (지형 추종)",
+      "lat": 35.31995,
+      "lon": 139.504733,
+      "alt_m": 123.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "모노레일 선로 굴곡 11",
+      "lat": 35.321502,
+      "lon": 139.505904,
+      "alt_m": 125.0,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 12 (지형 추종)",
+      "lat": 35.32524,
+      "lon": 139.513142,
+      "alt_m": 127.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "모노레일 선로 굴곡 13",
+      "lat": 35.325567,
+      "lon": 139.513776,
+      "alt_m": 124.8,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "쇼난후카사와",
+      "lat": 35.332876,
+      "lon": 139.518874,
+      "alt_m": 101.4,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "쇼난마치야",
+      "lat": 35.337909,
+      "lon": 139.522679,
+      "alt_m": 98.3,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 14 (지형 추종)",
+      "lat": 35.340237,
+      "lon": 139.524737,
+      "alt_m": 93.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "후지미초",
+      "lat": 35.345508,
+      "lon": 139.529396,
+      "alt_m": 92.2,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 15 (지형 추종)",
+      "lat": 35.347835,
+      "lon": 139.531782,
+      "alt_m": 89.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "모노레일 선로 굴곡 16",
+      "lat": 35.348168,
+      "lon": 139.532123,
+      "alt_m": 85.9,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "프로파일 지점 17 (지형 추종)",
+      "lat": 35.348987,
+      "lon": 139.532004,
+      "alt_m": 77.5,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    }
+  ],
+  "plateauTiles": [
+    "14204",
+    "14205"
+  ]
+}

@@ -1,0 +1,132 @@
+#deck747{display:none}
+body:has(#view.cockpit){overflow:hidden}
+body:has(#view.cockpit) :is(#layers,#icao,#models small),
+#view.cockpit :is(#data,#motors,#radar,#guide,.phase,#keys,#telemetry),
+#view.cockpit:not(.quiet) #hudControls{display:none!important}
+main:has(#view.cockpit){display:block;min-height:0;height:100dvh;overflow:hidden}
+#view.cockpit{--deck:27dvh;position:absolute;inset:0;width:100%;height:100%;background:#142231}
+#view.cockpit #world{width:100%;height:100%}
+#view.cockpit:not(.quiet) #deck747{display:block;position:absolute;inset:0;pointer-events:none;color:#edf8ff}
+.canopy,.combiner{position:absolute;inset:0;width:100%;height:100%}
+.canopy{inset:-6px -12px;width:auto;height:auto;border:solid #162230;border-width:10px calc(12px + 1.35vw) 0;border-radius:10% 10% 6% 6% / 25% 25% 18% 18%;transform:translate(var(--dx),var(--dy));box-shadow:0 0 0 25vw #111d29,inset 0 0 0 2px #6c8093,inset 0 0 0 5px #080e14,inset 0 0 20px #0a1727aa;background:linear-gradient(#0a203542,transparent 14%)}
+main:has(.cockpit) .bar,main:has(.cockpit) #controls,#view.cockpit #cams{
+ position:absolute;top:14px;min-height:0;height:34px;display:flex;align-items:center;flex-wrap:nowrap;gap:4px;
+ padding:3px;background:#0a1827e8;box-shadow:0 2px 8px #13293b42;border:1px solid #9db9ca55;backdrop-filter:none;z-index:4;border-radius:8px}
+main:has(.cockpit) .bar{left:5%}
+main:has(.cockpit) .bar h1{min-width:0;display:flex;width:auto;gap:0}
+main:has(.cockpit) #scene{width:clamp(174px,15vw,235px);background:#12263b;color:#f3faff;font:600 13px system-ui;border:0;border-radius:5px;padding:3px}
+main:has(.cockpit) #controls{right:5%}
+main:has(.cockpit) :is(#models,#play){padding:0;gap:2px;background:none;border:0}
+main:has(.cockpit) :is(#models,#cams,#play) button{border-radius:5px;padding:2px 9px;height:26px;width:auto;min-width:30px;font:600 12px system-ui;background:none;border:1px solid transparent;color:#daecfa}
+main:has(.cockpit) :is(#models,#cams) button[aria-pressed=true]{border-color:#64d7fb73;color:#a5ecff;background:#204762}
+main:has(.cockpit) #play svg{width:16px}
+#view.cockpit #cams{left:54%;right:auto;transform:translateX(-50%)}
+#view.cockpit:not(.quiet) #verBadge{display:block;position:absolute;right:5%;top:54px;left:auto;color:#e1f6ff;background:#091521bc;font:12px Consolas;padding:2px 6px;z-index:2}
+#view.cockpit #credit{bottom:calc(var(--deck) + 4px);right:4%;font-size:10px;z-index:1;max-width:91%;transition:bottom .32s}
+#view.cockpit:has(.folded) #credit{bottom:46px}
+#view.cockpit #notice{bottom:50%}
+.deckBase{position:absolute;bottom:0;left:0;right:0;height:var(--deck);padding:12px 3.7vw 7px;display:flex;flex-direction:column;gap:5px;transform:translate(var(--dx),var(--dy));transition:bottom .32s ease;pointer-events:none}
+.deckBase:before{content:"";position:absolute;inset:0 -12px -10px;z-index:-1;background:linear-gradient(#657480 0,#313e49 2%,#101820 4%,#1b2832 20%,#0b1017 24%,#16232e 90%,#0c1219);box-shadow:inset 0 3px #93a4b1;border-radius:16% 16% 0 0 / 14% 14% 0 0;clip-path:polygon(0 26%,4% 7%,12% 0,88% 0,96% 7%,100% 26%,100% 100%,0 100%)}
+#deck747 button{pointer-events:auto;min-width:0;height:27px;border:1px solid #425566;color:#e7f2fa;background:linear-gradient(#273644,#16212b);box-shadow:0 2px 2px #0006;border-radius:5px;font:650 12px 'Segoe UI',system-ui;padding:0 8px}
+#deck747 button[aria-pressed=true]{background:#10362f;border-color:#428671;color:#82ffd0;box-shadow:inset 0 -2px #64ecaf}
+#deck747 button[data-key=warning][aria-pressed=true],#deck747 button[data-key=disc]{color:white;background:#b42132;border-color:#ff6573}
+#deck747 button[data-key=caution][aria-pressed=true]{color:#281a02;background:#ffb142}
+#deck747 button:hover{filter:brightness(1.36)}
+#deck747 button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.mcp,.targets,.dial,.lamps,.efis,.crtTabs{display:flex;align-items:center;justify-content:center;gap:5px}
+.mcp{height:34px;flex:none;pointer-events:auto;align-self:center;max-width:100%}
+.dial{background:#050c13;gap:0;border-radius:5px;overflow:hidden}
+#deck747 .dial button{border-radius:0;padding:0 6px;font:600 14px Consolas}
+#deck747 .dial button:nth-child(2){color:#73ecff;border:0;background:#071019;min-width:75px}
+.dial b{color:#b6c8d6;font:600 11px 'Segoe UI'}
+#deck747 .lamps button{font-size:10px;padding:0 5px;color:#b5c3cb;border-top:2px solid #73818b}
+#deck747 .crtTabs,#deck747 [data-key=moreAP],#deck747 [data-key=expand]{display:none}
+.screens{display:grid;grid-template-columns:1fr 1fr 1.13fr;gap:9px;min-height:0;flex:1}
+.screens>div{position:relative;display:flex;min-width:0;min-height:0;border:3px solid #050a10;border-radius:9px;overflow:hidden;box-shadow:0 1px 0 #566373,0 -1px 0 #354555,0 3px 6px #0007;background:#07121d;pointer-events:auto}
+.screens canvas{width:100%;height:100%;min-width:0}
+.efis{position:absolute;bottom:4px;left:5px;gap:2px}
+#deck747 .efis button{height:23px;min-width:24px;padding:0 6px;font-size:11px;border-radius:12px}
+.quadrant{display:flex;gap:3px;padding:6px 3px;border-left:1px solid #365065;background:#111e2a}
+.quadrant label{display:flex;flex-direction:column;align-items:center;gap:4px;width:27px;color:#b4cee0;font:bold 11px Consolas}
+.quadrant span{color:#78f3d0}
+.quadrant input{flex:1;min-height:0;width:22px;writing-mode:vertical-lr;direction:rtl;accent-color:#78d6ed;cursor:pointer;margin:0;touch-action:none}
+.folded .deckBase{bottom:calc(-1 * var(--deck) - 20px)}
+#deck747.folded [data-key=expand]{display:block;position:absolute;bottom:10px;height:31px;left:50%;transform:translateX(-50%)}
+@media(max-width:1360px){
+ .mcp,.targets,.lamps{gap:3px}
+ #deck747 .mcp button{padding:0 5px;font-size:11px}
+ #deck747 .dial button{padding:0 4px;font-size:12px}
+ #deck747 .dial button:nth-child(2){min-width:64px}
+}
+@media(max-width:1170px){
+ #deck747 [data-key=moreAP]{display:block}
+ .targets{display:none;position:absolute;bottom:100%;left:50%;width:min(92vw,780px);transform:translateX(-50%);padding:8px;background:#0a1623;border-radius:8px;flex-wrap:wrap}
+ .settings .targets{display:flex}
+ #view.cockpit #cams{left:61%}
+ main:has(.cockpit) :is(#models,#cams,#play) button{padding:1px 5px}
+}
+@media(max-width:960px){
+ #view.cockpit{--deck:37dvh}
+ #view.cockpit #cams{top:53px;left:50%}
+ .deckBase{padding:10px 2.6vw 6px;gap:3px}
+ #deck747 .crtTabs{display:flex;flex:none}
+ #deck747 .crtTabs button{width:28%}
+ .screens{display:flex;justify-content:center}
+ .screens>div{display:none;width:min(100%,58dvh)}
+ [data-tab="0"] .pfd,[data-tab="1"] .nd,[data-tab="2"] .sys{display:flex}
+ #deck747 .efis button{height:28px;min-width:28px}
+ .quadrant label{width:23px}
+ .quadrant{gap:1px}
+ .canopy{border-width:9px calc(10px + 1vw) 0;border-radius:12% / 15%}
+}
+@media(max-width:640px){
+ main:has(.cockpit) .bar{top:12px;left:5%;right:5%}
+ main:has(.cockpit) .bar h1{flex:1}
+ main:has(.cockpit) #scene{width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;appearance:none;padding-inline:3px!important}
+ main:has(.cockpit) .bar h1{overflow:hidden}
+ main:has(.cockpit) #cams button{padding-inline:2px;min-width:0}
+ main:has(.cockpit) #cams{max-width:calc(90vw - 97px)}
+ main:has(.cockpit) :is(#models,#cams,#play) button{min-width:23px;font-size:10px;padding:1px 4px}
+ main:has(.cockpit) #models button{font-size:clamp(8px,2.45vw,10px);padding:0 2px}
+ main:has(.cockpit) #controls{top:49px}
+ #view.cockpit #cams{top:49px;left:5%;transform:none;gap:1px}
+ #view.cockpit:not(.quiet) #verBadge{top:90px;right:4%}
+ 
+ .mcp{gap:4px}
+ #deck747 .mcp button{font-size:11px;padding:0 5px;height:30px}
+ .deckBase:before{clip-path:none;border-radius:12% 12% 0 0 / 6% 6% 0 0}
+ .deckBase{padding-top:8px}
+ #deck747 .extra{width:100%;justify-content:center}
+ #deck747 .targets{gap:6px}
+ #deck747 .dial button{padding:0 4px}
+ #deck747 .targets button{min-width:25px}
+ #deck747 .extra{display:flex;gap:4px}
+ #deck747 .extra :is(.lamps,[data-key=fd],[data-key=lnav],[data-key=vnav]){display:flex;align-items:center}
+ #view.cockpit #credit{font-size:9px}
+}
+@media(max-height:560px){
+ #view.cockpit{--deck:45dvh}
+ .deckBase{padding-top:5px;gap:1px}
+ #deck747 .crtTabs button,.mcp,#deck747 .mcp button{height:22px}
+}
+@media(prefers-reduced-motion:reduce){.deckBase{transition:none}}
+
+@media(max-width:640px){
+ main:has(.cockpit) #models{flex:none;width:auto}
+ main:has(.cockpit) #models button{flex:none;width:auto;min-width:max-content;padding:0 5px}
+ #deck747.settings{z-index:3}
+}
+
+
+#view.cockpit:not(.quiet) #full{top:14px;right:2%;width:36px;height:34px;border-radius:8px}
+main:has(.cockpit:not(.quiet)) #controls{right:calc(2% + 43px)}
+@media(max-width:640px){
+ #view.cockpit:not(.quiet) #full{top:12px;right:5%}
+ main:has(.cockpit:not(.quiet)) .bar{right:calc(5% + 42px)}
+ main:has(.cockpit:not(.quiet)) #controls{right:5%}
+}
+
+
+
+#view.cockpit{height:calc(100% - 19px)}
+@media(max-width:740px){#view.cockpit{height:calc(100% - 32px)}}

@@ -1,0 +1,56 @@
+{
+  "id": "scenary-3",
+  "name": "Scenary 3",
+  "icao": "MIDTOWN",
+  "startPad": {
+    "name": "미드타운 옥상",
+    "lat": 35.665981826,
+    "lon": 139.731385554,
+    "ground_m": 270.033,
+    "hdg_deg": 195
+  },
+  "endPad": {
+    "name": "미드타운 옥상",
+    "lat": 35.665981826,
+    "lon": 139.731385554,
+    "ground_m": 270.033,
+    "hdg_deg": 195
+  },
+  "roundTrip": true,
+  "waypoints": [
+    {
+      "name": "모리타워",
+      "lat": 35.66046,
+      "lon": 139.72925,
+      "alt_m": 340,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "오다이바",
+      "lat": 35.6272,
+      "lon": 139.7745,
+      "alt_m": 410,
+      "orbit_r_m": 0,
+      "orbit_turns": 0,
+      "orbit_dir": "CW"
+    },
+    {
+      "name": "디즈니랜드",
+      "lat": 35.6329,
+      "lon": 139.8804,
+      "alt_m": 410,
+      "orbit_r_m": 720,
+      "orbit_turns": 1,
+      "orbit_dir": "CCW"
+    }
+  ],
+  "plateauTiles": [
+    "13103",
+    "13102",
+    "13108",
+    "13123",
+    "13109"
+  ]
+}
