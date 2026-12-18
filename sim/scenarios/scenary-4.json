@@ -3,18 +3,20 @@
   "name": "Scenary 4",
   "icao": "SHONAN",
   "startPad": {
-    "name": "코시고에 랏코 공원 건널목",
-    "lat": 35.30676,
-    "lon": 139.50199,
-    "ground_m": 12.5,
-    "hdg_deg": 175
+    "name": "가마쿠라 고교 앞 1호 건널목",
+    "lat": 35.30674,
+    "lon": 139.50205,
+    "ground_m": 11.86558887,
+    "hdg_deg": 172,
+    "showPad": false
   },
   "endPad": {
     "name": "오후나 LUMINE WING 옥상",
     "lat": 35.35267,
     "lon": 139.531473,
     "ground_m": 47.2,
-    "hdg_deg": 173
+    "hdg_deg": 173,
+    "showPad": false
   },
   "roundTrip": true,
   "waypoints": [

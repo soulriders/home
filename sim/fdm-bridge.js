@@ -22,9 +22,9 @@ export function createFdmBridge(){
  return {
   setInputs(values){worker.postMessage({values})},
   scenario(scenario){worker.postMessage({scenario})},
-  reset(values,warmup=0){
+  reset(values){
    snapshot=null
-   worker.postMessage({values,revision:++revision,warmup})
+   worker.postMessage({values,revision:++revision})
   },
   destroy(){worker.terminate()},
   readConsistentState(out){
@@ -59,11 +59,7 @@ export function makeScenario(doc,id){
           n:-south,e:east,ground:p.ground_m-base,msl:p.ground_m,helipad:true}
  }
  const start=point(a),end=point(doc.endPad)
- // v135 treats each waypoint as a mandatory position capture. Short
- // terrain samples inside a turn can trap the aircraft in a continuous orbit.
- // Keep all named stops and the ridge high point for both directions.
- const guide=doc.icao==='SHONAN'?{...doc,waypoints:[2,7,9,11,13,16,18,19,21].map(i=>doc.waypoints[i])}:doc
- const path=scenarioPlan(guide,localPoint),back=scenarioPlan(guide,localPoint,true)
+ const path=scenarioPlan(doc,localPoint),back=scenarioPlan(doc,localPoint,true)
  const dest={...end,id,base,path,back,alt:path.alt,home:path.from,end:path.to,heading:a.hdg_deg*Math.PI/180,
              tour:true,roundTrip:doc.roundTrip&&Math.hypot(end.e,end.n)>1}
  const gridOrigin=route(0,a.lat,a.lon,base,'','',null)

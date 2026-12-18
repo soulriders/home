@@ -178,7 +178,8 @@ const messages = {
   "후지미초": ["Fujimicho", "富士見町"],
   "사가미만 진입 (정면 해상)": ["Sagami Bay", "相模湾"],
   "쇼난에노시마역(종착역)": ["Shonan-Enoshima", "湘南江の島"],
-  "코시고에 랏코 공원 건널목": ["Koshigoe Park Crossing", "腰越ラッコ公園踏切"],
+  "가마쿠라 고교 앞 1호 건널목": ["Kamakurakōkōmae No. 1 Crossing", "鎌倉高校前1号踏切"],
+  "사가미만 복귀 접근": ["Sagami Bay return approach", "相模湾からの帰投進入"],
   "오후나 LUMINE WING 옥상": ["Ofuna LUMINE WING Rooftop", "大船ルミネウィング屋上"],
   "미드타운 옥상": ["Midtown Rooftop", "ミッドタウン屋上"],
   "모리타워": ["Mori Tower", "森タワー"],
@@ -205,6 +206,11 @@ export function translateUI(value){
  return text?value.replace(key,text):value
 }
 export function localizeRoute(doc){
+ // Preserve route semantics before translating display names.
+ for(const point of doc.waypoints){
+  point.aux=/^(프로파일 지점|모노레일 선로 굴곡)/.test(point.name)
+  point.bayEntry=point.name.startsWith('사가미만')
+ }
  if(column<0)return
  for(const point of [doc.startPad,...doc.waypoints,doc.endPad]){
   point.name=translateUI(point.name)

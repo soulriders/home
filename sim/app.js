@@ -84,7 +84,6 @@ await Promise.all([4,3].map(async n=>{
  const id='scenary-'+n
  const doc=await (await fetch('./scenarios/'+id+'.json')).json()
  localizeRoute(doc)
- if(n===4)doc.waypoints[16].name=translateUI('능선')
  scenes[id]=makeScenario(doc,n+2)
  bridge.scenario(scenes[id].dest)
 }))
@@ -111,11 +110,11 @@ picker.onchange=()=>{
  environment.dispose()
  siteId=picker.value
  environment=loadSite()
- reset(0,true)
+ reset(0)
 }
 
 const keys=new Set(),ranges=all('.tilt input'),angles=all('.angles b'),readouts=all('strong'),out=all('output'),power=all('.power b')
-let s={mode:0,large:true,h:0,origin,state},cam=0,paused=false,rate=1,target=0,az=46,el=22,distance=1.28,drag
+let s={mode:0,large:true,h:0,origin,state},cam=3,paused=false,rate=1,target=0,az=28,el=20,distance=1.28,drag
 let width,height
 const look={yaw:0,pitch:0,fov:73}
 function forward(){Object.assign(look,{yaw:0,pitch:0,fov:73})}
@@ -353,9 +352,9 @@ takeoff.onclick=()=>{
 }
 const flown=[]
 let launchMode=0
-function reset(mode=s.mode,start=false,fromPad=false){
+function reset(mode=s.mode,start=false){
  flown.length=0
- deck.reset();u[14]&=~49152
+ deck.reset();u[14]=(u[14]&~49155)|2;active('cruise',2)
  launchMode=mode
  u[22]=environment.spec.dest?.id||0
  setNav(0);if(start)u[14]&=~STANDBY;else u[14]|=STANDBY
@@ -369,10 +368,7 @@ function reset(mode=s.mode,start=false,fromPad=false){
  resetting=true;s.mode=mode;s.done=false;keys.clear();pause(false)
  u.set([0,0,0,0,90,90,+s.large,mode,1,rate,0,0,0])
  setRtl(false)
- // Begin on a straight, trimmed section of each tour. From-start mode
- // leaves the simulation clock at the departure pad.
- const warmup=fromPad||!start?0:siteId==='scenary-4'?(s.large?86:118):(s.large?70:86)
- bridge.reset(u,warmup)
+ bridge.reset(u)
  $('#land').disabled=rtl.disabled=false
  $('#data').scrollTop=0
  switches.forEach(b=>b.disabled=false)
@@ -383,7 +379,7 @@ function reset(mode=s.mode,start=false,fromPad=false){
 function selectCam(i){
  drag=null;cam=i;view.classList.toggle('cockpit',i===5);active('cams',[0,5,1,2,3,4].indexOf(i))
  resize();if(cam===5)forward()
- if(i===3){az=145-s.h;el=24;distance=1.28}
+ if(i===3){az=28-s.h;el=20;distance=1.28}
  updateHud()
 }
 group('cams',i=>selectCam([0,5,1,2,3,4][i]))
@@ -395,7 +391,7 @@ async function selectModel(i){
  try{
   const ready=await model.load(!!i)
   if(requested!==i)return
-   model.show(ready);s.large=!!i;reset(0,true)
+   model.show(ready);s.large=!!i;reset(0)
   notice.textContent=''
  }catch(e){
   if(requested===i){
@@ -435,7 +431,7 @@ function selectMode(i,defer=false){
   s.mode=u[7]=3;u[0]=0;u[4]=u[5]=90;setNav(0);setRtl(false)
   active('modes',3);bridge.setInputs(u);return
  }
- if(i<3||s.done||state[31]===11)return reset(i,i===0)
+ if(i<3||s.done||state[31]===11)return reset(i)
  if(!airborne){
   if(i===4){u[17]=bearing();u[19]=clampAlt(s.y)}
   s.mode=i;u[7]=i;setNav(0);setRtl(false);active('modes',i);keys.clear()
@@ -486,10 +482,10 @@ function selectTilt(i){
 }
 group('link',selectTilt)
 $('#speed').onclick=()=>{$('#speed').textContent=(rate=({1:2,2:4,4:8,8:32,32:128}[rate]||1))+'×'}
-$('#reset').onclick=()=>reset(0,true)
+$('#reset').onclick=()=>reset(0)
 $('#demo').onclick=()=>{
  rate=1;$('#speed').textContent='1×'
- reset(0,true,true)
+ reset(0,true)
 }
 $('#pause').onclick=()=>s.done?reset():pause(!paused)
 async function full(){
@@ -597,7 +593,7 @@ const deck=createDeck({view,look,camera,manualThrottle,
    if(d){diversion=plan(d,[state[0],state[2]],[x,z],s.large?350:160);u[19]=diversion.alt}
   }
 })
-selectCam(0)
+selectCam(3)
 if(touchLayout.matches)fold.click()
 active('models',1)
 await selectModel(1)
@@ -677,15 +673,23 @@ function frame(body){
   camera.lookAt(local(centre))
   }
  }else{
-  const angle=rad*(cam===3?az:(siteId==='scenary-4'?28:-146)-s.h),e=rad*(cam===3?el:16+Math.max(0,Math.min(s.pitch,15))*.45)
+  const shonanOrbit=cam===3&&environment.spec.icao==='SHONAN'&&s.large
+  // Keep the portrait camera in front of the houses behind the crossing.
+  if(shonanOrbit)camera.fov=width<741?68:61
+  const angle=rad*(cam===3?az:-146-s.h),e=rad*(cam===3?el:24+Math.max(0,Math.min(s.pitch,15))*.45)
   const compact=width<741&&height>width
-  const d=(cam===3?distance:width>980&&!view.classList.contains('quiet')&&!$('#data').classList.contains('closed')?1.62:1.22)*k*Math.max(1,(compact?1.72:width<741?1.87:1.85)/aspect)
+  const d=(cam===3?distance:width>980&&!view.classList.contains('quiet')&&!$('#data').classList.contains('closed')?1.39:1.22)*k*Math.max(1,(shonanOrbit&&width<741?.82:compact?2.25:width<741?1.87:1.85)/aspect)
   point.set(Math.sin(angle)*Math.cos(e),Math.sin(e),Math.cos(angle)*Math.cos(e))
   camera.position.copy(p).addScaledVector(point,d)
   if(cam===0&&environment.spec.start&&pad===environment.spec.start){
    const weight=1-T.MathUtils.smoothstep(Math.max(rangeTo(pad),s.y),8,34)
    const range=s.large?16:3.95
-   point.set(.16,.29,-.98).multiplyScalar(range*(compact?1.38:1))
+   const heading=environment.spec.dest.heading-(compact?.18:.30)
+   if(environment.spec.icao==='SHONAN'){
+    point.set(-Math.sin(heading),compact?.59:.53,Math.cos(heading)).multiplyScalar((compact?14:18)/range/(compact?1.38:1))
+   }
+   else point.set(.16,.29,-.98)
+   point.multiplyScalar(range*(compact?1.38:1))
    camera.position.lerp(point,weight)
   }else if(cam===0&&pad&&pad.id===3){
    const w=1-T.MathUtils.smoothstep(Math.max(rangeTo(pad),s.y),24,70)
@@ -703,8 +707,12 @@ function frame(body){
   }
   camera.position.y=Math.max(.045*k-s.y,camera.position.y)
   camera.lookAt(p)
-  if(width>980&&!view.classList.contains('quiet')){camera.rotateY($('#data').classList.contains('closed')?.043:.109)}
-  if(width<741&&!view.classList.contains('quiet'))camera.rotateX($('#data').classList.contains('closed')?-.043:environment.spec.start?-.15:-.245)
+  if(cam===0&&environment.spec.icao==='SHONAN'&&pad===environment.spec.start){
+   const weight=1-T.MathUtils.smoothstep(Math.max(rangeTo(pad),s.y),8,34)
+   camera.rotateX(weight*(compact?.15:.151))
+  }
+  if(width>980&&!view.classList.contains('quiet')){camera.rotateY($('#data').classList.contains('closed')?.043:.14)}
+  if(width<741&&!view.classList.contains('quiet'))camera.rotateX($('#data').classList.contains('closed')?-.05:environment.spec.start?-.15:-.245)
  }
  camera.updateProjectionMatrix()
  camera.updateMatrixWorld()
@@ -937,7 +945,8 @@ function trip(){
  hud.hidden=panel.hidden=!active
  if(!active){s.trip=null;return}
  const [x,z]=homeXY(),start=toWorld(new T.Vector3(x,0,z))
- const fix=routePlan()?.legs?.[state[71]]
+ const legs=s.done||s.dwell?null:routePlan()?.legs
+ const fix=legs?.slice(state[71]).find(w=>!w.aux)
  const north=fix?-fix.p[1]:go?u[20]:back?-start.z:d.n,east=fix?fix.p[0]:go?u[21]:back?start.x:d.e
  const name=fix?fix.name:go?translateUI('GOTO 지점'):back?environment.spec.start.name:d.name
  const arrived=!go&&(s.done||s.dwell&&!back)
@@ -1038,7 +1047,7 @@ function display(){
  $('#engine').title=translateUI('실속 표시는 |α| > 16.5° 기준으로 수직 이착륙 중에도 켜집니다.')
  $('#engine').textContent='240 Hz'+(s.pad&&s.mode===3?' · PAD':'')+(s.stall?' · STALL':'')
  $('#engine').classList.toggle('warn',s.stall)
- $('#summary').textContent=(s.large?'500':'7')+' kg   ·   '+bars.filter(b=>b.parentNode.dataset.mode==='1').length+'/8   ·   '+Math.round(s.v*3.6)+' km/h   ·   '+Math.round(s.y)+' m AGL   ·   G1 '+deg(s.g1)+'  G2 '+deg(s.g2)
+ $('#summary').textContent=(s.large?'500':'7')+' kg   ·   '+((flags&STANDBY||s.done)?$('#cruise [aria-pressed=true]').textContent+' · 0 RPM · '+Math.round(state[26])+' N':bars.filter(b=>b.parentNode.dataset.mode==='1').length+'/8   ·   '+Math.round(s.v*3.6)+' km/h')+'   ·   '+Math.round(s.y)+' m AGL   ·   G1 '+deg(s.g1)+'  G2 '+deg(s.g2)
 
  map()
 }
@@ -1086,6 +1095,7 @@ function animate(now){
  g1:state[29],g2:state[30],time:state[19],dwell:!!(state[56]&64),returning:!!(state[56]&128),done:state[31]===9&&!(state[56]&64),stall:state[57]!==9&&state[31]!==11&&state[57]!==10&&!(state[31]===9&&pos.y<.05)&&Math.abs(state[17])>16.5,
  phase:phases[state[31]]+(state[31]===7?' '+Math.round(100*u[0])+'%':'')})
  if(s.done&&!resetting){if(u[13])setRtl(false);if(!paused)pause(true)}
+ if(resetting&&!s.done&&cam===3)az=28-(environment.spec.start?.hdg_deg??s.h)
  if(!s.done)resetting=false
  if((pad?.id===3||pad?.tour)&&cityControl()&&!resetting&&!u[13]){
   if(s.time<(flown.at(-1)?.time??0)||s.returning!==flown.at(-1)?.back)flown.length=0
@@ -1107,7 +1117,7 @@ function animate(now){
  if(cam===5)deck.update(now)
  if(now>=next||paused&&cam!==5){display();next=now+70}
  if(!firstFrame){
-  firstFrame={state:state.slice(),mass:s.large?500:7,allocation:u[14]&3,agl:s.y,roll:s.roll,pitch:s.pitch}
+  firstFrame={state:state.slice(),cam,standby:!!(u[14]&STANDBY),mass:s.large?500:7,allocation:u[14]&3,agl:s.y,roll:s.roll,pitch:s.pitch}
   $('main').inert=false
   $('#loading').remove()
   if(window.parent!==window)window.focus()

@@ -15,7 +15,7 @@ function updateMission(){
 }
 const FIXED_DT=1/240
 let landingHere=false,routeId=-1
-let fdm,u,s,values,revision,reset=false,warmup,acc=0,last=0
+let fdm,u,s,values,revision,reset=false,acc=0,last=0
 function publish(){
  postMessage({snapshot:s.slice(),revision})
 }
@@ -40,7 +40,6 @@ function tick(){
   }else if(d)fdm.destination(d.n,d.e,d.ground)
   reset=false;acc=0
   updateMission()
-  for(let i=0;i<warmup*240;i++)fdm.step()
   last=performance.now()
   publish()
   return
@@ -67,7 +66,6 @@ self.onmessage=({data:d})=>{
  if(d.values)values=d.values
  if(d.revision){
   revision=d.revision
-  warmup=d.warmup
   reset=true
  }
 }

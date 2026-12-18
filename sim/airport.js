@@ -42,24 +42,21 @@ function enu(u,v){
  return [x*sin(l),sin(lat)*(x*cos(l)-(N+h)*cos(lat))-cos(lat)*(z-(N*(1-e2)+h)*sin(lat))]
 }
 const gsi='https://cyberjapandata.gsi.go.jp/xyz/'
-async function bitmap(url){
+async function bitmap(url,crop=[]){
  const r=await fetch(url,{credentials:'omit',signal})
  if(!r.ok)throw Error(String(r.status))
- const img=await createImageBitmap(await r.blob(),{imageOrientation:'flipY'})
+ const img=await createImageBitmap(await r.blob(),...crop,{imageOrientation:'flipY'})
  if(signal.aborted){img.close();signal.throwIfAborted()}
  return img
 }
 const ocean=new Set(['908/405','909/406','910/406','911/406','904/407','906/407','909/407','910/407','911/407'])
-// GSI leaves open-water cells in Sagami Bay empty. Use Esri imagery
-// over these cells and mean sea level for water-only elevation cells.
-function offshorePhoto(z,x,y){
- return shonan && (z===15 && y===12947 && x>=29082 && x<=29083 ||
-   z===14 && y>=6474 && y<=6475 && x>=14538 && x<=14541)
-}
+// Sagami Bay sea cells with no published GSI elevation grid.
+const bay=new Set(['11/1816/810','11/1816/811','11/1817/811','11/1818/811',
+ '12/3632/1619','12/3633/1619','12/3634/1619','12/3635/1619','12/3634/1620','12/3635/1620',
+ '12/3634/1621','12/3635/1621','12/3636/1621','12/3637/1621'])
 async function elevation(z,x,y){
- if(shonan && (z===12 && y===1619 && x>=3632 && x<=3635 ||
-   z===11 && x>=1816 && (y===810 && x<=1817 || y===811 && x<=1818)))return ()=>0
-
+ // Two open-water Tokyo Bay cells in the extended eastern footprint.
+ if(shonan&&bay.has([z,x,y].join('/')))return ()=>0
  if(z===12&&y===1614&&(x===3639||x===3640))return ()=>0
  if(z===10&&ocean.has(x+'/'+y))return ()=>0
  const url=gsi+(z===15?'dem5a_png/':'dem_png/')+[z,x,y].join('/')+'.png'
@@ -73,17 +70,33 @@ async function elevation(z,x,y){
   return lerp(lerp(height(i,j),height(i+1,j),p-i),lerp(height(i,j+1),height(i+1,j+1),p-i),q-j)
  }
 }
+// Retain the regional DEM for distant scenery. The two terminal areas use
+// the 5 m mesh, including the z18 children of the closest ortho tiles.
+function demLevel(t){
+ return shonan&&t.dist<420&&t.z>=15?15:demZoom
+}
+// Register the local orthophoto to the surveyed crossing, E 3.82 / S 15.42 m.
+// The aerial image shows the centre of the track at E 7.32 / S 13.90 m.
+// Taper the image displacement outside the junction; keep physics, DEM
+// and PLATEAU in their original geodetic frame.
+function photoShift(east,south){
+ return shonan?1-smooth(Math.hypot(east,south),25,68):0
+}
 function surface(t,get){
- const {x,y,z}=t,n=2**z,d=2**Math.max(0,z-demZoom)
- const steps=z<=12?64:z<=15?48:z===17&&dest?48:16
+ const {x,y,z}=t,n=2**z,d=2**Math.max(0,z-demLevel(t))
+ const steps=z<=12?64:z<=15?48:z>=17&&dest?48:16
  const pos=[],uv=[],idx=[],row=steps+1
  for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++){
-  const u=i/steps,v=j/steps,[east,south]=enu((x+u)/n,(y+v)/n)
+  const u=i/steps,v=j/steps,[px,pz]=enu((x+u)/n,(y+v)/n)
+  const shift=photoShift(px,pz),east=px-3.50*shift,south=pz+1.52*shift
   const ex=east-center.x,sz=south-center.z
   const r=ex*cos(yaw)-sz*sin(yaw),f=ex*sin(yaw)+sz*cos(yaw)
   const runway=Math.max(Math.abs(r)-36,Math.abs(f)-460)
   const apron=Math.max(Math.abs(r-96)-54,Math.abs(f)-335)
-  let alt=(get((x%d+u)/d,(y%d+v)/d)-base)
+  const delta=shift*n/scale
+  let alt=get((x%d+u-3.50*delta)/d,(y%d+v+1.52*delta/.99557)/d)-base
+  // Keep the gear footprint tangent at the sampled takeoff elevation.
+  if(shonan)alt*=smooth(Math.hypot(east,south),3.5,6.5)
   if(!roof)alt*=smooth(Math.min(runway,apron),0,62)
   if(dest&&!spec.scenario){
    const pad=spec.start||dest,radius=Math.hypot(east-pad.east,south-pad.south)
@@ -147,8 +160,8 @@ function terrain(group,stats,roofs){
    for(const p of dest.path.legs)
     if(z<16&&Math.hypot(px-p.p[0],py-p.p[1])<w*.72+Math.abs(p.r)+320)corridor=true
   }
-  const limit=[19000,10500,5900,3400,2000,1200,620,260][z-10]
-  if(z<16&&(dist<limit||corridor)){
+  const limit=[35000,17500,9000,5200,3100,1740,1020,475][z-10]
+  if(z<17&&(dist<limit||corridor)||shonan&&(z===17&&dist<150||z===18&&distToStart({x,y,z})<120)){
    for(let i=0;i<4;i++)visit(z+1,2*x+i%2,2*y+(i>>1))
   }else tiles.push({z,x,y,dist})
  }
@@ -156,13 +169,22 @@ function terrain(group,stats,roofs){
  const x0=cx-2,y0=cy-2
  for(let y=y0;y<y0+5;y++)for(let x=x0;x<x0+5;x++)visit(10,x,y)
  tiles.sort((a,b)=>a.dist-b.dist)
+ function distToStart({x,y,z}){
+  return scale*Math.hypot((x+.5)/2**z-mx,(y+.5)/2**z-my)
+ }
  async function load(t,source){
-  const {x,y,z}=t,d=2**Math.max(0,z-demZoom),key=[Math.min(z,demZoom),Math.floor(x/d),Math.floor(y/d)]
+  const {x,y,z}=t,d=2**Math.max(0,z-demLevel(t)),key=[Math.min(z,demLevel(t)),Math.floor(x/d),Math.floor(y/d)]
   if(!cache.has(key+''))cache.set(key+'',elevation(...key).catch(()=>{if(!signal.aborted)stats.demErrors++;return ()=>base}))
   const esri=()=>bitmap('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+[z,y,x].join('/'))
-  const photo=()=>bitmap(gsi+'seamlessphoto/'+[z,x,y].join('/')+'.jpg')
-  if(source==='gsi'&&offshorePhoto(z,x,y))stats.offshore++
-  const img=await (source==='gsi'&&!offshorePhoto(z,x,y)?photo().catch(()=>{signal.throwIfAborted();stats.fallback++;return esri()}):esri())
+  // The crossing has z19 geometry but GSI seamless photography stops at z18.
+  const photo=()=>{
+   const parent=z===19
+   const tile=parent?[18,x>>1,y>>1]:[z,x,y]
+   return bitmap(gsi+'seamlessphoto/'+tile.join('/')+'.jpg',parent?[(x&1)*128,(y&1)*128,128,128]:[])
+  }
+  const ortho=source==='gsi'&&(!shonan||z>=17&&distToStart(t)<400)
+  if(source==='gsi'&&!ortho)stats.offshore++
+  const img=await (ortho?photo().catch(()=>{signal.throwIfAborted();stats.fallback++;return esri()}):esri())
   const get=await cache.get(key+'')
   if(signal.aborted||mode!==source){img.close();return}
   roofs?.draw(t,img);cityRoofs?.draw(t,img)
@@ -180,7 +202,7 @@ function terrain(group,stats,roofs){
   stats.loaded++
  }
  function pump(){
-  while(!signal.aborted&&active<6&&queue.length){
+  while(!signal.aborted&&active<8&&queue.length){
    active++
    load(queue.shift(),mode).catch(()=>{if(!signal.aborted)stats.errors++}).finally(()=>{active--;pump()})
   }
@@ -191,8 +213,10 @@ function terrain(group,stats,roofs){
  }
  change(mode)
  function sample(east,south){
-  for(let z=18;z>=13;z--){
-   let u=mx+east/scale,v=my+south/(scale*.99557)
+  for(let z=shonan?19:18;z>=13;z--){
+   let off=photoShift(east,south)
+   if(off>0&&off<1)for(let i=0;i<4;i++)off=photoShift(east+3.50*off,south-1.52*off)
+   let u=mx+(east+3.50*off)/scale,v=my+(south-1.52*off)/(scale*.99557)
    if(dest&&east>10000){
     const [x,y]=enu(u,v)
     u+=(east-x)/scale;v+=(south-y)/(scale*.99557)
@@ -200,7 +224,7 @@ function terrain(group,stats,roofs){
    u*=2**z;v*=2**z
    const p=grids.get([z,Math.floor(u),Math.floor(v)]+'')
    if(!p)continue
-   const n=z<=15||z===17&&dest?48:16
+   const n=z<=15||z>=17&&dest?48:16
    const x=(u%1)*n,y=(v%1)*n,k=Math.floor(y)*(n+1)+Math.floor(x)
    const lerp=T.MathUtils.lerp,r=i=>lerp(p.getY(i),p.getY(i+1),x%1)
    return lerp(r(k),r(k+n+1),y%1)
@@ -213,6 +237,7 @@ function terrain(group,stats,roofs){
 function airfield(world){
  const lamps=[]
  for(const dest of (spec.scenario?(Math.hypot(spec.dest.e,spec.dest.n)<1?[spec.start]:[spec.start,spec.dest]):roof?[spec.start,spec.dest]:spec.dest?[spec.dest]:[])){
+  if(dest.showPad===false)continue
   const helipad=dest.helipad||dest.id===3
   const mat=paint(1024,1024,c=>{
    const circle=r=>{c.beginPath();c.arc(512,512,r,0,Math.PI*2)}
@@ -273,14 +298,26 @@ function airfield(world){
  function building(m,projection,district){
   const g=m.geometry,p=g.attributes.position,batch=g.attributes._batchid
   const tr=projection.clone().multiply(m.matrixWorld),v=new T.Vector3()
+  // Convert tangent-plane height back to MSL along the Shonan corridor.
+  const inverse=shonan?tr.clone().invert():null,local=new T.Vector3()
+  if(shonan&&district&&p.count){
+   v.fromBufferAttribute(p,0).applyMatrix4(tr)
+   district=Math.hypot(v.x-dest.east,v.z-dest.south)<Math.hypot(v.x,v.z)
+  }
   const floor=new Map(),xyz=new T.BufferAttribute(new Float32Array(3*p.count),3)
   for(let i=0;i<p.count;i++){
    v.fromBufferAttribute(p,i).applyMatrix4(tr)
+   if(inverse){
+    v.y+=(v.x*v.x+v.z*v.z)/12742000
+    local.copy(v).applyMatrix4(inverse)
+    p.setXYZ(i,local.x,local.y,local.z)
+   }
    xyz.setXYZ(i,district?v.x-dest.east:v.x,v.y,district?v.z-dest.south:v.z)
    const id=batch?.getX(i)??0
    if(!floor.has(id)||v.y<floor.get(id).y)floor.set(id,v.clone())
    if(Math.abs(v.x)<400&&Math.abs(v.z)<500)stats.min=Math.min(stats.min,v.y)
   }
+  if(inverse){p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()}
   if(!m.material.map){
    g.setAttribute('enu',xyz)
    m.material=new T.MeshStandardMaterial({roughness:.91,side:T.DoubleSide})
@@ -329,7 +366,7 @@ function airfield(world){
   const projection=frame.clone(),bounds=frame.clone()
   let correction
   if(district){
-   const centre=shonan&&district===1?dest:spec.start
+   const centre=spec.start
    const height=h
    const b=centre.lat*rad,l=centre.lon*rad,n=a/Math.sqrt(1-e2*sin(b)**2)
    const up=new T.Vector3(cos(b)*cos(l),cos(b)*sin(l),sin(b))
@@ -400,6 +437,10 @@ function airfield(world){
    }
    if(signal.aborted)return
    stats.models++
+   if(shonan){
+    const city=url.includes('/14204_')?'kamakura':'fujisawa'
+    stats[city]=(stats[city]||0)+1
+   }
    model.updateMatrixWorld(true)
    model.traverse(m=>{
     if(!m.isMesh)return

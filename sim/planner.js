@@ -100,6 +100,21 @@ export function scenarioPlan(doc,projectPoint,back=false){
  const from=projectPoint(doc.startPad),to=projectPoint(doc.endPad)
  const nodes=[{p:from,r:0},...stops,{p:to,r:0}]
  if(back)nodes.reverse()
+ // Continue the outbound sea axis offshore for the reciprocal approach.
+ // A fly-by arc provides enough runway for the heavier airframe to slow.
+ if(back&&doc.icao==='SHONAN'){
+  const i=nodes.findIndex(n=>n.bayEntry)
+  if(i>0){
+   const psi=doc.startPad.hdg_deg*Math.PI/180,dir=[Math.sin(psi),-Math.cos(psi)]
+   const r=425,L=1390,cen=[dir[0]*L-dir[1]*r,dir[1]*L+dir[0]*r]
+   const arc=[]
+   for(let j=0;j<=9;j++){
+    const angle=psi-Math.PI+(1-j/9)*2.50
+    arc.push({p:[cen[0]+r*Math.cos(angle),cen[1]+r*Math.sin(angle)],r:0,name:translateUI('사가미만 복귀 접근'),alt_m:58,aux:true})
+   }
+   nodes.splice(i-1,2,...arc)
+  }
+ }
  const lines=[],rings=[],fixes=[],labels=[]
  for(let i=1;i<nodes.length;i++){
   const a=nodes[i-1],b=nodes[i],dx=b.p[0]-a.p[0],dz=b.p[1]-a.p[1]
@@ -111,7 +126,7 @@ export function scenarioPlan(doc,projectPoint,back=false){
  const legs=nodes.slice(1,-1)
  for(const w of legs){
   const [x,z]=w.p
-  labels.push([x,z,w.name]);fixes.push(w.p)
+  if(!w.aux){labels.push([x,z,w.name]);fixes.push(w.p)}
   const angle=p=>Math.atan2(p[1]-z,p[0]-x),tau=2*Math.PI,dir=Math.sign(w.r)
   w.sweep=0
   if(dir){
