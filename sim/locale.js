@@ -58,6 +58,8 @@ const mapStrings={
  deleted:['삭제했습니다.','Deleted.','削除しました。'],
  storage:['브라우저 저장소를 사용할 수 없습니다.','Browser storage is unavailable.','ブラウザの保存領域を利用できません。'],
  loading:['3D 지도를 불러오는 중…','Loading 3D map…','3D マップを読み込み中…'],
+ active:['서버 자동 연동 중','Server active','サーバー連携中'],
+ limited:['서버 사용 중지 · 개인 토큰 사용 가능','Server inactive · Personal tokens available','サーバー利用停止中・個人トークンは利用可能'],
  stored:['브라우저에 저장됨','Saved in this browser','ブラウザに保存済み'],
  tokenError:['토큰 인증 실패','Token authentication failed','トークン認証失敗'],
  keyError:['API 키 인증 실패','API key authentication failed','API キー認証失敗'],

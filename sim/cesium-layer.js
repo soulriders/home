@@ -41,7 +41,43 @@ function loadCesium(){
  return library??=Promise.all([asset('link','Widgets/widgets.css'),asset('script','Cesium.js')])
   .then(()=>window.Cesium).catch(err=>{library=null;throw err})
 }
+// Keep optional endpoint failures off the page console and parse root JSON off-thread.
+function proxyJson(path){
+ return new Promise((resolve,reject)=>{
+  const js=`onmessage=async({data:url})=>{
+   try{
+    const r=await fetch(url,{mode:'same-origin',cache:'no-store',redirect:'error'})
+    postMessage({statusCode:r.status,data:r.ok?await r.json():null})
+   }catch{postMessage({statusCode:0})}
+  }`
+  const url=URL.createObjectURL(new Blob([js],{type:'application/javascript'}))
+  let worker
+  try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+  const timer=setTimeout(()=>finish({statusCode:408}),15000)
+  function finish({statusCode,data}){
+   clearTimeout(timer)
+   worker.terminate()
+   if(data)resolve(data)
+   else reject({statusCode})
+  }
+  worker.onmessage=e=>finish(e.data)
+  worker.onerror=e=>{e.preventDefault();finish({statusCode:0})}
+  worker.postMessage(new URL(path,location.origin).href)
+ })
+}
+
+function serverTiles(C){
+ const root=new URL('/api/cesium-ion/root',location.origin).href
+ // Cesium clones the root resource twice. Keep its URL for relative child requests.
+ class ServerRoot extends C.Resource{
+  clone(result){return super.clone(result??new ServerRoot({url:root}))}
+  fetchJson(options){return this.url===root?proxyJson(root):super.fetchJson(options)}
+ }
+ return C.Cesium3DTileset.fromUrl(new ServerRoot({url:root}),{showCreditsOnScreen:true})
+}
+
 async function tiles(C,mode,value){
+ if(mode==='cesium'&&!value)return serverTiles(C)
  if(mode==='google'){
   const url='https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(value)
   return C.Cesium3DTileset.fromUrl(url,{showCreditsOnScreen:false})
@@ -78,7 +114,18 @@ export function createMapLayer({scene,renderer,sky,environment}){
  const dialog=$('mapConfig'),status=$('mapStatus')
  const original={background:scene.background,fog:scene.fog,color:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha()}
  let raster='esri',mode=raster,viewer,tileset,revision=0,timeout,noticeTimer
- let uninstallWorker
+ let server='',uninstallWorker
+ const ionOption=source.querySelector('[value="cesium"]')
+ function updateServer(){
+  ionOption.disabled=server==='limited'&&!saved('cesium')
+  $('mapInfo').textContent=(server?mapText(server)+' · ':'')+mapText('info')
+ }
+ function limitReached(){
+  server='limited'
+  updateServer()
+  raster='esri'
+  restore()
+ }
  function message(text='',duration=0){
   clearTimeout(noticeTimer)
   notice.textContent=text
@@ -155,6 +202,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
   }catch(err){
    if(id!==revision)return
    const code=err?.statusCode
+   if(next==='cesium'&&!value&&code===429){limitReached();return}
    const reason=code===401||code===403
     ?mapText(next==='cesium'?'tokenError':'keyError')
     :mapText(code===408||code===504?'timeout':'error')
@@ -188,13 +236,16 @@ export function createMapLayer({scene,renderer,sky,environment}){
    try{localStorage.setItem(storage[key],value)}
    catch{status.textContent=mapText('storage');return}
    dialog.close()
+   updateServer()
    select(key,value,true)
   }
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)apply.click()}
   section.querySelector('[data-delete]').onclick=()=>{
+   const hadKey=!!saved(key)
    try{localStorage.removeItem(storage[key])}
    catch{status.textContent=mapText('storage');return}
-   if(mode===key)restore()
+   updateServer()
+   if(mode===key&&hadKey)restore()
    refresh(section);status.textContent=mapText('deleted')
   }
  }
@@ -209,11 +260,21 @@ export function createMapLayer({scene,renderer,sky,environment}){
   const next=source.value
   if(next==='esri'||next==='gsi'){raster=next;restore();return}
   const value=saved(next)
+  if(next==='cesium'&&!value&&server==='active'){select(next,value);return}
   if(!value){
    if(viewer||mode!==raster)restore()
    configure(next)
   }else select(next,value)
  }
+ proxyJson('/api/cesium-ion/status').then(data=>{
+  if(data.configured!==true)return
+  server=data.active===true&&data.remaining>0?'active':'limited'
+  updateServer()
+  // A delayed response must not override a user selection or reopen a closed viewer.
+  if(server==='active'&&!revision&&!dialog.open&&!saved('cesium')&&!saved('google')){
+   select('cesium','')
+  }
+ },()=>{}) // An undeployed proxy leaves personal credentials and raster modes available.
  return {
   get viewer(){return viewer},
   get tileset(){return tileset},

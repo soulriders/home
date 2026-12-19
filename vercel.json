@@ -32,6 +32,12 @@
       "permanent": true
     }
   ],
+  "rewrites": [
+    {
+      "source": "/api/cesium-ion/:path*",
+      "destination": "/api/cesium-ion?route=:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
