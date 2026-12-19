@@ -441,7 +441,7 @@ async function selectModel(i){
   }
  }
 }
-active('cruise',2);u[14]=2
+active('cruise',2);u[14]=2 | 16
 group('cruise',i=>{u[14]=(u[14]&~3)|i;bridge.setInputs(u)})
 const switches=all('#switches button[aria-pressed]')
 switches.forEach((b,i)=>b.onclick=()=>{
