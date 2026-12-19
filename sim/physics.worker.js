@@ -49,7 +49,65 @@ function inputs(){
   u[39]-=reference.e
  }
 }
+// The ridge north of the crossing is higher than the normal transition.
+// Use the FDM altitude/heading hold, point navigation and land commands.
+// All positions, velocities, attitudes and touchdown states come from fdm.step().
+let climbing=true,returning=false,landing=false
+function shonanInputs(route){
+ const back=!!(s[56]&128)
+ if(back!==returning){
+  returning=back
+  climbing=true
+  landing=false
+ }
+ const range=Math.hypot(s[0],s[2])
+ const fromPad=back?Math.hypot(s[0]-route.e,s[2]+route.n):range
+ // Heights are relative to the crossing, including the rooftop departure.
+ if(s[1]>=110||fromPad>35)climbing=false
+ if(values[7]!==0||values[13]||values[14]&64){
+  landing=false
+  return
+ }
+ if(climbing){
+  u[7]=4
+  u[33]=u[34]=0
+  u[35]=(back?route.back:route.path).departureHeading
+  u[37]=115
+  return
+ }
+ if(!back||range>=1260)return
+
+ // Hold above the hill through the reciprocal approach. Start braking
+ // earlier for the heavier aircraft, then track the crossing in hover.
+ u[7]=4
+ u[33]=u[6]?124:74
+ u[34]=0
+ u[35]=(360+Math.atan2(-s[0],s[2])*180/Math.PI)%360
+ u[37]=115
+ if(range<(u[6]?580:305)){
+  const east=s[0],north=-s[2]
+  if(range<.2&&Math.hypot(s[3],s[5])<.55)landing=true
+  u[32]=(u[32]&~12288)|((landing?3:2)<<12)
+  u[33]=0
+  u[37]=Math.min(115,55+range*.2)
+  // Correct residual hover drift with the AP's target, never the position.
+  const gain=range<4?Math.min(1,(4-range)/2):0
+  u[38]=-gain*north
+  u[39]=-gain*east
+  if(landing)u[35]=route.heading*180/Math.PI
+ }
+}
+function stepFlight(){
+ const route=routes[routeId]
+ if(route?.path?.departureHeading!=null){
+  inputs()
+  shonanInputs(route)
+ }
+ fdm.step()
+}
+
 function startRoute(back=false){
+ climbing=true;returning=false;landing=false
  routeId=values[22];planned='';landingHere=false;waitTicks=0
  const d=routes[routeId]
  reference=back?{e:d.e,n:d.n,ground:d.ground,time:s[19],energy:s[28]}:null
@@ -117,7 +175,7 @@ function tick(){
    fdm.step()
    waitTicks=s[31]===9&&(s[56]&64)?waitTicks+1:0
   }else{
-   fdm.step()
+   stepFlight()
    waitTicks=0
   }
  }

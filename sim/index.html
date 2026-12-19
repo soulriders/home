@@ -92,7 +92,20 @@
 <div class="tilt"><label for="g1">G1 내측</label><input type="range" min="0" max="90" id="g1"><output></output></div>
 <div class="tilt outer"><label for="g2">G2 외측</label><input type="range" min="0" max="90" id="g2"><output></output></div>
 <div id="link"><button>연동</button><button>G1</button><button>G2</button></div>
-<div class="power"><span>추력 <b></b></span><span>소모 <b></b></span></div>
+<section class="power" aria-labelledby="powerLabel">
+ <div class="powerLive">
+  <span id="powerLabel">파워</span>
+  <div><b id="powerValue">0.00</b> kW</div>
+ </div>
+ <div class="powerPlot">
+  <div><span>25 s</span><span><span id="peakLabel">피크</span> <b id="powerPeak">0.00 kW</b></span></div>
+  <canvas id="powerGraph" role="img" aria-label="최근 25초 소비전력"></canvas>
+ </div>
+ <div class="powerStats">
+  <span><span id="thrustLabel">추력</span> <b id="thrustValue">0 N</b></span>
+  <span><span id="energyLabel">누적</span> <b id="energyValue">0.0 Wh</b></span>
+ </div>
+</section>
 </div>
 </aside>
 <div id="motors" aria-label="로터 부하 및 RPM"></div>

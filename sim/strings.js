@@ -1,6 +1,12 @@
 const lang = typeof document==='undefined'?'ko':new URLSearchParams(location.search).get('lang')
 const column = lang==='en'?0:lang==='ja'?1:-1
 const messages = {
+  "파워": ["Power", "電力"],
+  "피크": ["Peak", "ピーク"],
+  "추력": ["Thrust", "推力"],
+  "누적": ["Energy", "積算"],
+  "최근 25초 소비전력": ["Power over the last 25 seconds", "直近25秒間の電力"],
+  "최근 18초 RPM": ["RPM over the last 18 seconds", "直近18秒間の回転数"],
   "운항 루프": ["Flight Loop", "運航ループ"],
   "착륙 완료 · 재이륙": ["Landed · Next takeoff", "着陸完了・再離陸"],
   "착륙 정지": ["Landed · Holding", "着陸完了・停止中"],

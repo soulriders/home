@@ -487,3 +487,85 @@ html:lang(en) #navLabel,html:lang(ja) #navLabel{overflow-wrap:anywhere;text-alig
 @media(min-width:981px){
  #view:not(.cockpit):has(#credit.liveMap) #radar{bottom:32px}
 }
+
+/* Live telemetry */
+#motors [data-mode="3"]{color:#ffad65}
+#motors canvas,#powerGraph{display:block;width:100%;min-width:0}
+#motors canvas{height:32px;color:inherit}
+#motors div{min-width:0}
+#motors span{display:block;line-height:14px;white-space:nowrap}
+#motors progress{margin:3px auto 2px}
+#data .power{
+ display:grid;grid-template-columns:minmax(132px, .75fr) minmax(0, 1.25fr);
+ gap:7px 12px;min-width:0;padding:10px 12px;
+ border:1px solid #51dfcb59;border-radius:9px;
+ background:linear-gradient(105deg,#103339,#071c2c 62%);color:#bad1e0
+}
+.powerLive{font-weight:700;font-size:14px;color:var(--mint)}
+.powerLive>div{white-space:nowrap;margin-top:3px}
+#data .power #powerValue{font-size:31px;line-height:1.1;letter-spacing:-1px;margin:0;font-weight:700}
+.powerPlot{min-width:0}
+.powerPlot>div,.powerStats{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.powerPlot>div{font:600 11px/16px system-ui;white-space:nowrap}
+.powerPlot>div>span+span,#data .power #powerPeak{color:#ffd18a}
+#data .power #powerPeak{font-size:12px;margin:0}
+#powerGraph{height:46px;color:var(--mint)}
+.powerStats{grid-column:1/-1;border-top:1px solid #7ee6d931;padding-top:6px;font-size:13px}
+#data .powerStats b{font-size:14px}
+@media(min-width:741px){
+ #view>#motors{bottom:281px}
+ #view>#motors canvas{height:clamp(14px,calc((100dvh - 751px)/4),32px)}
+ #data:not(.closed){bottom:10px;max-height:calc(100% - 85px);padding-bottom:8px}
+ #data #instruments{gap:3px}
+ #data #instruments button,#data #instruments #link,#data .tilt{min-height:29px;height:29px;padding-block:2px}
+ #data #instruments #link{padding:0}
+ #data #instruments #link button{height:100%}
+ #data #controlLaw,#data #gauges label{line-height:17px}
+ #data:not(.closed) #manualHelp{padding-block:3px;line-height:1.25}
+ #data:not(.closed) #panelTrip{font-size:13px}
+ #data #switches{padding-top:2px}
+ #data #instruments #ap>div{padding-block:1px}
+ #data:not(.closed) .panelHead{padding-block:6px}
+ #panelTrip{padding-block:4px;line-height:18px}
+ #data #gauges{padding-block:5px}
+ #data .angles{padding-block:1px}
+ #data #ap{padding-block:2px}
+ #data #instruments #aero{line-height:16px}
+}
+@media(min-width:741px) and (max-height:865px){
+ #data #instruments{gap:2px}
+ #data #instruments .tilt{height:24px;min-height:24px}
+ #data:not(.closed) #panelTrip{padding-block:2px;line-height:15px}
+ #data:not(.closed) .panelHead{padding-block:3px}
+ #data #ap{padding-block:1px}
+ #data #gauges{padding-block:3px}
+ #data:not(.closed) #fc{height:15px;font-size:12px}
+ #data #instruments #aero{line-height:14px;font-size:12px}
+ #data #instruments button,#data #instruments #link,#data .tilt{min-height:26px;height:26px;padding-block:2px}
+ #data .power{padding-block:8px;row-gap:5px}
+}
+@media(max-width:740px){
+ #motors canvas{height:20px}
+ #view:has(#data.closed) > #motors{bottom:24px}
+ #view:has(#data.closed) #radar,#view #data.closed{bottom:174px}
+ #view #data.closed{width:calc(100% - 107px);max-height:none;padding:5px;scrollbar-gutter:auto}
+ #view #data.closed .panelHead{padding:0 0 4px;position:static}
+ #view:has(#data.closed) #keys{bottom:312px;right:9px}
+ #data .power{grid-template-columns:minmax(96px,.86fr) minmax(0,1.14fr);gap:3px 7px;padding:5px 7px}
+ .powerLive{font-size:11px}
+ #data .power #powerValue{font-size:26px}
+ .powerPlot>div,#data .power #powerPeak{font-size:10px;line-height:13px}
+ #powerGraph{height:34px}
+ .powerStats{padding-top:3px;font-size:11px}
+ #data .powerStats b{font-size:11px;margin-left:2px}
+ #instruments .power{order:-2}
+ #instruments #motors{order:-1}
+ #instruments #motors span{font-size:9px}
+ #view.noTelemetry #data.closed .power{display:none}
+}
+@media(max-width:370px){
+ .powerPlot>div>span:first-child{display:none}
+ .powerPlot>div{justify-content:end}
+ #data .power #powerValue{font-size:22px}
+ #data .power{grid-template-columns:82px minmax(0,1fr)}
+}

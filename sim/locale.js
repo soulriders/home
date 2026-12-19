@@ -25,7 +25,6 @@ if(lang==='en'||lang==='ja'){
  labels('.tilt label',en?['G1 Inner','G2 Outer']:['G1 内側','G2 外側'])
  labels('#link button',en?['Link','G1','G2']:['連動','G1','G2'])
  labels('#switches button',en?['FC','Tilt','Wind','Gear','Stall']:['FC','チルト','風','接地','失速'])
- prefix('.power span',en?['Thrust','Power']:['推力','電力'])
  labels('#fold,#keyToggle',en?['Panel','Keys']:['パネル','キー'])
  document.querySelector('#full').title=en?'Fullscreen (F)':'全画面 (F)'
 }

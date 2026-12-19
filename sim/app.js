@@ -116,7 +116,7 @@ picker.onchange=()=>{
  reset(0)
 }
 
-const keys=new Set(),ranges=all('.tilt input'),angles=all('.angles b'),readouts=all('strong'),out=all('output'),power=all('.power b')
+const keys=new Set(),ranges=all('.tilt input'),angles=all('.angles b'),readouts=all('strong'),out=all('output')
 let s={mode:0,large:true,h:0,origin,state},cam=3,paused=false,rate=1,target=0,az=28,el=20,distance=1.28,drag
 let width,height
 const look={yaw:0,pitch:0,fov:73}
@@ -166,7 +166,7 @@ function updateKeys(){
  $('#keys').hidden=!showKeys
  keyToggle.setAttribute('aria-pressed',showKeys)
 }
-touchLayout.onchange=()=>{keyPreference=null;updateKeys()}
+touchLayout.onchange=()=>{keyPreference=null;updateKeys();placeMotors()}
 keyToggle.onclick=()=>{keyPreference=!showKeys;updateKeys()}
 function updateHud(){
  hud.hidden=view.classList.contains('quiet')||view.classList.contains('noTelemetry')||cam!==1&&cam!==4
@@ -387,6 +387,7 @@ takeoff.onclick=()=>{
 const flown=[]
 let launchMode=0
 function reset(mode=s.mode,start=false){
+ clearGraphs()
  loopArmed=start&&mode===0
  u[14]&=~(LOOP|HOLD|DEPART)
  s.dwell=false;s.waitTicks=0
@@ -622,12 +623,95 @@ let resetting=false
 
 for(const name of ['M1FLO','M2FLI','M3FRI','M4FRO','M5RLO','M6RLI','M7RRI','M8RRO']){
  const cell=document.createElement('div')
- cell.innerHTML=name+'<progress max="1" aria-label="'+name+'"></progress><span></span>'
+ cell.innerHTML=name+'<canvas role="img"></canvas><progress max="1" aria-label="'+name+'"></progress><span></span>'
+ cell.querySelector('canvas').setAttribute('aria-label',name+' · '+translateUI('최근 18초 RPM'))
  $('#motors').append(cell)
 }
-const compactPanel=matchMedia('(max-width: 740px), (max-height: 730px)')
+// One bounded history shared by the power and rotor traces, in simulation seconds.
+const samples=[],powerCard=$('.power'),powerGraph=$('#powerGraph')
+const charts=[powerGraph,...all('#motors canvas')]
+const sizes=new WeakMap()
+const graphResize=new ResizeObserver(entries=>{
+ for(const {target,contentRect:{width,height}} of entries){
+  if(!width||!height){sizes.delete(target);continue}
+  const ratio=Math.max(2,window.devicePixelRatio||1)
+  target.width=Math.round(width*ratio)
+  target.height=Math.round(height*ratio)
+  const ctx=target.getContext('2d')
+  ctx.scale(target.width/width,target.height/height)
+  sizes.set(target,{ctx,width,height})
+ }
+ paintGraphs()
+})
+charts.forEach(c=>graphResize.observe(c))
+function clearGraphs(){
+ samples.length=0
+ for(const c of charts){
+  const size=sizes.get(c)
+  if(size)size.ctx.clearRect(0,0,size.width,size.height)
+ }
+ $('#powerPeak').textContent='0.00 kW'
+}
+function sampleGraphs(){
+ const t=state[19],last=samples.at(-1)
+ if(last&&t<last.t)clearGraphs()
+ else if(last&&t-last.t<.08)return
+ while(samples.length&&samples[0].t<t-25)samples.shift()
+ samples.push({t,kw:state[27]/1000,rpm:state.slice(40,48)})
+ paintGraphs()
+}
+function paintGraphs(){
+ if(!samples.length)return
+ const now=samples.at(-1).t
+ let peak=samples[0],minKW=0,maxRPM=s.large?1000:4000
+ for(const point of samples){
+  if(point.kw>peak.kw)peak=point
+  minKW=Math.min(minKW,point.kw)
+  if(point.t>=now-18)for(const rpm of point.rpm)maxRPM=Math.max(maxRPM,rpm)
+ }
+ $('#powerPeak').textContent=peak.kw.toFixed(2)+' kW'
+ const maxKW=Math.max(peak.kw,s.large?1:.01)
+ drawGraph(powerGraph,now,25,-1,minKW,maxKW,peak)
+ for(let i=0;i<8;i++)drawGraph(charts[i+1],now,18,i,0,maxRPM)
+}
+function drawGraph(canvas,now,windowSeconds,index,low,high,peak){
+ const box=sizes.get(canvas)
+ if(!box)return
+ const {ctx:c,width:w,height:h}=box
+ const color=getComputedStyle(canvas).color
+ const x=t=>3+(w-6)*(1-(now-t)/windowSeconds)
+ const y=v=>h-3-(h-6)*(v-low)/(high-low)
+ c.clearRect(0,0,w,h)
+ c.beginPath()
+ for(let j=1;j<4;j++){c.moveTo(w*j/4,0);c.lineTo(w*j/4,h)}
+ c.moveTo(0,h/2);c.lineTo(w,h/2)
+ c.moveTo(0,y(0));c.lineTo(w,y(0))
+ c.strokeStyle='rgba(163,202,229,.16)';c.lineWidth=.7;c.stroke()
+ const path=new Path2D()
+ let firstX,lastX,lastY
+ for(const point of samples){
+  if(now-point.t>windowSeconds)continue
+  lastX=x(point.t);lastY=y(index<0?point.kw:point.rpm[index])
+  if(firstX===undefined){firstX=lastX;path.moveTo(lastX,lastY)}
+  else path.lineTo(lastX,lastY)
+ }
+ const area=new Path2D(path)
+ area.lineTo(lastX,h);area.lineTo(firstX,h);area.closePath()
+ const fill=c.createLinearGradient(0,0,0,h)
+ fill.addColorStop(0,color);fill.addColorStop(1,'transparent')
+ c.globalAlpha=.48;c.fillStyle=fill;c.fill(area);c.globalAlpha=1
+ c.strokeStyle=color;c.lineWidth=peak?2:1.5;c.lineJoin='round';c.stroke(path)
+ c.fillStyle=color;c.beginPath();c.arc(lastX,lastY,2,0,Math.PI*2);c.fill()
+ if(peak&&peak.kw>0){
+  c.fillStyle='#ffd18a';c.beginPath();c.arc(x(peak.t),y(peak.kw),2.7,0,Math.PI*2);c.fill()
+ }
+}
+
+const compactPanel=matchMedia('(max-width: 740px), (max-height: 785px)')
 function placeMotors(){
  const motors=$('#motors')
+ if(touchLayout.matches&&$('#data').classList.contains('closed'))$('#data').append(powerCard)
+ else $('#link').after(powerCard)
  if(compactPanel.matches&&(!touchLayout.matches||!$('#data').classList.contains('closed')))$('#instruments').append(motors)
  else $('#data').after(motors)
 }
@@ -774,7 +858,7 @@ function frame(body){
    camera.rotateX(weight*(compact?.15:.151))
   }
   if(width>980&&!view.classList.contains('quiet')){camera.rotateY($('#data').classList.contains('closed')?.043:.14)}
-  if(width<741&&!view.classList.contains('quiet'))camera.rotateX($('#data').classList.contains('closed')?-.05:environment.spec.start?-.15:-.245)
+  if(width<741&&!view.classList.contains('quiet'))camera.rotateX($('#data').classList.contains('closed')?(view.classList.contains('noTelemetry')?-.05:-.165):environment.spec.start?-.15:-.245)
  }
  camera.updateProjectionMatrix()
  camera.updateMatrixWorld()
@@ -1095,8 +1179,9 @@ function display(){
  readouts[2].textContent=(Math.abs(s.vz)<.05?0:s.vz).toFixed(1)
  angles.forEach((b,i)=>b.textContent=deg([s.pitch,s.roll,compass(s.h)][i]))
  ranges.forEach((r,i)=>{if(!r.matches(':active'))r.value=s.mode===3&&!u[13]?u[4+i]:s['g'+(i+1)];out[i].textContent=deg(s['g'+(i+1)])})
- power[0].textContent=Math.round(state[26])+' N'
- power[1].textContent=(state[27]/1000).toFixed(2)+' kW · '+state[28].toFixed(1)+' Wh'
+ $('#powerValue').textContent=(state[27]/1000).toFixed(2)
+ $('#thrustValue').textContent=Math.round(state[26])+' N'
+ $('#energyValue').textContent=state[28].toFixed(1)+' Wh'
  const vals=[state[20].toFixed(3),state[21].toFixed(3),state[25].toFixed(2)+' g',Math.round(state[22])+' N / '+Math.round(state[24])+'%',deg(state[17])+' / '+deg(state[18])]
  aero.forEach((b,i)=>b.textContent=vals[i])
  const stage=state[57],owner=[translateUI('8축'),translateUI('G1 자세'),translateUI('G2 자세'),translateUI('8축 순항'),translateUI('8축 혼합')][state[56]&7]
@@ -1115,6 +1200,7 @@ function display(){
   cell.lastChild.textContent=Math.round(rpm)+' RPM · '+status
   cell.title=Math.round(rpm)+' RPM · '+status
  })
+ sampleGraphs()
  $('#engine').title=translateUI('실속 표시는 |α| > 16.5° 기준으로 수직 이착륙 중에도 켜집니다.')
  $('#engine').textContent='240 Hz'+(s.pad&&s.mode===3?' · PAD':'')+(s.stall?' · STALL':'')
  $('#engine').classList.toggle('warn',s.stall)
