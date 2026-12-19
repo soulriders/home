@@ -49,53 +49,61 @@ function inputs(){
   u[39]-=reference.e
  }
 }
-// The ridge north of the crossing is higher than the normal transition.
-// Use the FDM altitude/heading hold, point navigation and land commands.
-// All positions, velocities, attitudes and touchdown states come from fdm.step().
-let climbing=true,returning=false,landing=false
+// Shonan only. Command the FDM through its AP, GOTO and LAND inputs.
+let climbing=true,returning=false,braking=false,landing=false
 function shonanInputs(route){
  const back=!!(s[56]&128)
  if(back!==returning){
   returning=back
   climbing=true
-  landing=false
+  braking=landing=false
  }
+ const heavy=!!u[6]
  const range=Math.hypot(s[0],s[2])
  const fromPad=back?Math.hypot(s[0]-route.e,s[2]+route.n):range
- // Heights are relative to the crossing, including the rooftop departure.
- if(s[1]>=110||fromPad>35)climbing=false
+ // State height is relative to the crossing. Initial VTOL altitude commands
+ // are pad-relative until the FDM switches to forward transition (stage 2).
+ const lift=back?28:(heavy?45:38)
+ if(s[1]>=lift+(back?route.ground:0)||fromPad>35)climbing=false
  if(values[7]!==0||values[13]||values[14]&64){
-  landing=false
+  braking=landing=false
   return
  }
- if(climbing){
+ if(climbing||fromPad<(heavy?360:155)){
   u[7]=4
-  u[33]=u[34]=0
+  u[33]=climbing?0:(heavy?106:64)
+  u[34]=0
   u[35]=(back?route.back:route.path).departureHeading
-  u[37]=115
+  // Climb over the ridge while gaining airspeed, then rejoin the tour.
+  if(climbing)u[37]=lift+5
+  else if(s[57]<2)u[37]=lift+2
+  else u[37]=back?route.ground+32+Math.min(45,fromPad*.16):123
   return
  }
  if(!back||range>=1260)return
 
- // Hold above the hill through the reciprocal approach. Start braking
- // earlier for the heavier aircraft, then track the crossing in hover.
+ // Ease down over the ridge. A headwind shortens the ground braking run.
  u[7]=4
- u[33]=u[6]?124:74
  u[34]=0
  u[35]=(360+Math.atan2(-s[0],s[2])*180/Math.PI)%360
- u[37]=115
- if(range<(u[6]?580:305)){
-  const east=s[0],north=-s[2]
-  if(range<.2&&Math.hypot(s[3],s[5])<.55)landing=true
-  u[32]=(u[32]&~12288)|((landing?3:2)<<12)
-  u[33]=0
-  u[37]=Math.min(115,55+range*.2)
-  // Correct residual hover drift with the AP's target, never the position.
-  const gain=range<4?Math.min(1,(4-range)/2):0
-  u[38]=-gain*north
-  u[39]=-gain*east
-  if(landing)u[35]=route.heading*180/Math.PI
+ const groundSpeed=Math.hypot(s[3],s[5])
+ const headwind=Math.min(1,Math.max(0,(s[16]-groundSpeed)/2))
+ if(range<(heavy?638-136*headwind:350-120*headwind))braking=true
+ if(!braking){
+  u[33]=heavy?124:74
+  u[37]=67+range*.017
+  return
  }
+ // Descend along the last stretch, allowing for altitude tracking lag.
+ // Capture LAND only after reaching the pad at low speed and low altitude.
+ if(range<.2&&groundSpeed<.55&&s[1]<=20)landing=true
+ u[32]=(u[32]&~12288)|((landing?3:2)<<12)
+ u[33]=0
+ u[37]=Math.min(78,15.6+Math.max(0,range-8)*.95)
+ const gain=range<4?Math.min(1,(4-range)/2):0
+ u[38]=gain*s[2]
+ u[39]=-gain*s[0]
+ if(landing)u[35]=route.heading*180/Math.PI
 }
 function stepFlight(){
  const route=routes[routeId]
@@ -107,7 +115,7 @@ function stepFlight(){
 }
 
 function startRoute(back=false){
- climbing=true;returning=false;landing=false
+ climbing=true;returning=false;braking=landing=false
  routeId=values[22];planned='';landingHere=false;waitTicks=0
  const d=routes[routeId]
  reference=back?{e:d.e,n:d.n,ground:d.ground,time:s[19],energy:s[28]}:null
