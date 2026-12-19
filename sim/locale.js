@@ -58,9 +58,12 @@ const mapStrings={
  deleted:['삭제했습니다.','Deleted.','削除しました。'],
  storage:['브라우저 저장소를 사용할 수 없습니다.','Browser storage is unavailable.','ブラウザの保存領域を利用できません。'],
  loading:['3D 지도를 불러오는 중…','Loading 3D map…','3D マップを読み込み中…'],
- error:['3D 지도를 불러올 수 없어 기본 지도로 돌아왔습니다. 키와 연결을 확인하세요.',
-  '3D map unavailable. Previous map restored. Check the credential and connection.',
-  '3D マップを読み込めないため、元の地図に戻しました。認証情報と接続を確認してください。']
+ stored:['브라우저에 저장됨','Saved in this browser','ブラウザに保存済み'],
+ tokenError:['토큰 인증 실패','Token authentication failed','トークン認証失敗'],
+ keyError:['API 키 인증 실패','API key authentication failed','API キー認証失敗'],
+ timeout:['3D 지도 연결 시간 초과','3D map connection timed out','3D マップへの接続がタイムアウトしました'],
+ error:['3D 지도 연결 실패','3D map connection failed','3D マップに接続できません'],
+ restored:['이전 지도로 복귀','Previous map restored','元の地図に戻りました']
 }
 export const mapText=k=>mapStrings[k][lang==='en'?1:lang==='ja'?2:0]
 for(const node of document.querySelectorAll('[data-map]'))node.textContent=mapText(node.dataset.map)

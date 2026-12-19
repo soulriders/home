@@ -4,6 +4,23 @@ import {mapText} from './locale.js'
 const base='https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/'
 const storage={cesium:'rcv.cesium.ion.token',google:'rcv.google.tiles.key'}
 let library,firstIon=true
+// TaskProcessor usually passes an existing blob. Only bridge direct CDN URLs.
+function installWorkerBridge(){
+ const NativeWorker=window.Worker
+ class MapWorker extends NativeWorker{
+  constructor(script,options){
+   const url=new URL(script,document.baseURI).href
+   if(!url.startsWith(base)){super(script,options);return}
+   const path=JSON.stringify(url)
+   const code=options?.type==='module'?'import '+path+';':'importScripts('+path+');'
+   const blob=URL.createObjectURL(new Blob([code],{type:'application/javascript'}))
+   try{super(blob,options)}finally{URL.revokeObjectURL(blob)}
+  }
+ }
+ window.Worker=MapWorker
+ return ()=>{if(window.Worker===MapWorker)window.Worker=NativeWorker}
+}
+
 function asset(tag,url){
  return new Promise((resolve,reject)=>{
   const el=document.createElement(tag)
@@ -61,11 +78,11 @@ export function createMapLayer({scene,renderer,sky,environment}){
  const dialog=$('mapConfig'),status=$('mapStatus')
  const original={background:scene.background,fog:scene.fog,color:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha()}
  let raster='esri',mode=raster,viewer,tileset,revision=0,timeout,noticeTimer
- function message(key){
+ let uninstallWorker
+ function message(text='',duration=0){
   clearTimeout(noticeTimer)
-  const text=key?mapText(key):''
   notice.textContent=text
-  if(key==='error')noticeTimer=setTimeout(()=>{if(notice.textContent===text)notice.textContent=''},6500)
+  if(duration)noticeTimer=setTimeout(()=>{if(notice.textContent===text)notice.textContent=''},duration)
  }
  function overlay(active){
   environment().worldGroup.visible=!active
@@ -78,18 +95,19 @@ export function createMapLayer({scene,renderer,sky,environment}){
  function release(){
   clearTimeout(timeout)
   if(viewer&&!viewer.isDestroyed())viewer.destroy()
+  uninstallWorker?.();uninstallWorker=null
   viewer=tileset=null
   if(window.Cesium)window.Cesium.Ion.defaultAccessToken=undefined
   container.replaceChildren();container.hidden=true
   credit.classList.remove('liveMap');credit.replaceChildren()
   overlay(false)
  }
- function restore(error=false){
+ function restore(reason){
   ++revision
   release()
   source.value=mode=raster
   environment().setRaster(raster)
-  message(error?'error':null)
+  message(reason?reason+' · '+mapText('restored'):'',6500)
  }
  function createViewer(C){
   const brand=document.createElement('span'),attribution=document.createElement('div')
@@ -113,27 +131,35 @@ export function createMapLayer({scene,renderer,sky,environment}){
   s.fog.enabled=false
   return v
  }
- async function select(next,value){
+ async function select(next,value,justSaved=false){
   const id=++revision
   release()
   source.value=mode=next
-  message('loading')
-  const fail=()=>{if(id===revision)restore(true)}
-  timeout=setTimeout(fail,30000)
+  const prefix=justSaved?mapText('stored')+' · ':''
+  message(prefix+mapText('loading'))
+  timeout=setTimeout(()=>{if(id===revision)restore(prefix+mapText('timeout'))},30000)
   try{
    const C=await loadCesium()
    if(id!==revision)return
+   uninstallWorker=installWorkerBridge()
    viewer=createViewer(C)
    overlay(true)
    const set=await tiles(C,next,value)
    if(id!==revision){set.destroy();return}
+   // Only the root request gates activation. Streaming LODs can fail independently.
    tileset=viewer.scene.primitives.add(set)
-   set.tileFailed.addEventListener(()=>queueMicrotask(fail))
-   viewer.scene.renderError.addEventListener(()=>queueMicrotask(fail))
-   set.initialTilesLoaded.addEventListener(()=>{
-    if(id===revision){clearTimeout(timeout);message(null)}
-   })
-  }catch{fail()}
+   // Without a listener Cesium logs the full resource URL, including query credentials.
+   set.tileFailed.addEventListener(()=>{})
+   clearTimeout(timeout)
+   message(justSaved?mapText('stored'):'',3500)
+  }catch(err){
+   if(id!==revision)return
+   const code=err?.statusCode
+   const reason=code===401||code===403
+    ?mapText(next==='cesium'?'tokenError':'keyError')
+    :mapText(code===408||code===504?'timeout':'error')
+   restore(prefix+reason+(Number.isInteger(code)&&code>0?' ('+code+')':''))
+  }
  }
  function saved(key){
   try{return localStorage.getItem(storage[key])||''}catch{return ''}
@@ -162,7 +188,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
    try{localStorage.setItem(storage[key],value)}
    catch{status.textContent=mapText('storage');return}
    dialog.close()
-   select(key,value)
+   select(key,value,true)
   }
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)apply.click()}
   section.querySelector('[data-delete]').onclick=()=>{
@@ -201,7 +227,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
     viewer.resize()
     syncCamera(viewer,camera,environment())
     viewer.render()
-   }catch{restore(true)}
+   }catch{if(!tileset)restore(mapText('error'))}
   },
   destroy(){
    ++revision;clearTimeout(noticeTimer);release()
