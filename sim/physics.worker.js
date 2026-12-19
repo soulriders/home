@@ -16,41 +16,75 @@ function updateMission(){
 const FIXED_DT=1/240
 let landingHere=false,routeId=-1
 let fdm,u,s,values,revision,reset=false,acc=0,last=0
+const DWELL=30*240,LOOP=1<<17,DEPART=1<<18,HOLD=1<<19
+let cycles=0,waitTicks=0,lastWait=null,reference=null
 function publish(){
- postMessage({snapshot:s.slice(),revision})
+ const snapshot=s.slice()
+ if(reference){
+  snapshot[0]+=reference.e
+  snapshot[2]-=reference.n
+  snapshot[1]+=reference.ground
+  snapshot[19]+=reference.time
+  snapshot[28]+=reference.energy
+  snapshot[56]|=128
+ }
+ postMessage({snapshot,revision,waitTicks,cycles,lastWait})
+}
+
+// The Midtown roof is above the second launch point. For the return leg
+// express the waypoints in the landing site's east/south and height frame.
+function returnLeg(d){
+ const local=([x,z])=>[x-d.e,z+d.n]
+ const legs=d.back.legs.map(w=>({...w,p:local(w.p),entry:local(w.entry)}))
+ return {...d,n:-d.n,e:-d.e,ground:-d.ground,base:d.base+d.ground,
+  heading:d.hdg_deg*Math.PI/180,roundTrip:false,path:{legs}}
+}
+function inputs(){
+ u.set(values.subarray(0,12))
+ u[15]=values[13]
+ u.set(values.subarray(14,22),32)
+ if(reference){
+  if(u[37])u[37]-=reference.ground
+  u[38]-=reference.n
+  u[39]-=reference.e
+ }
+}
+function startRoute(back=false){
+ routeId=values[22];planned='';landingHere=false;waitTicks=0
+ const d=routes[routeId]
+ reference=back?{e:d.e,n:d.n,ground:d.ground,time:s[19],energy:s[28]}:null
+ inputs()
+ fdm.reset()
+ if(d?.tour){
+  loadTour(fdm,back?returnLeg(d):d)
+  u=new Float64Array(fdm.memory.buffer,fdm.input(),40)
+  s=new Float64Array(fdm.memory.buffer,fdm.output(),81)
+ }else if(d)fdm.destination(d.n,d.e,d.ground)
+ updateMission()
 }
 
 function tick(){
  const now=performance.now(),elapsed=Math.min(.1,(now-last)/1000)
  last=now
  if(!revision)return
- u.set(values.subarray(0,12))
- u[15]=values[13]
- u.set(values.subarray(14,22),32)
-
  if(values[22]>=4&&!routes[values[22]])return
  if(reset||routeId!==values[22]){
-  routeId=values[22];planned=''
-  landingHere=false;fdm.reset()
-  const d=routes[routeId]
-  if(d?.tour){
-   loadTour(fdm,d)
-   u=new Float64Array(fdm.memory.buffer,fdm.input(),40)
-   s=new Float64Array(fdm.memory.buffer,fdm.output(),81)
-  }else if(d)fdm.destination(d.n,d.e,d.ground)
+  cycles=0;lastWait=null;startRoute()
   reset=false;acc=0
-  updateMission()
   last=performance.now()
   publish()
   return
  }
+ inputs()
  updateMission()
  if(routeId&&!u[15]&&u[7]===4&&(u[32]>>12&3)===2){
   const d=routes[routeId],r=Math.hypot(s[0]-d.e,s[2]+d.n)
   const t=Math.min(1,Math.max(0,(2500-r)/1500))
   u[37]-=d.ground*(d.id===3?+(r<=5.5):t*t*(3-2*t))
  }
- if(values[10]||s[31]===9&&!(s[56]&64)&&!u[15])return
+ const repeat=!!(values[14]&LOOP)&&u[7]===0&&!u[15]&&!(u[32]&64)
+ const depart=!!(values[14]&DEPART)
+ if(values[10])return
  acc+=elapsed*Math.min(128,values[9])
 
  if(acc<FIXED_DT)return
@@ -58,7 +92,35 @@ function tick(){
   u[15]=0;fdm.step();acc-=FIXED_DT;u[15]=values[13]
  }
  landingHere=u[7]===4&&!u[15]&&(u[32]>>12&3)===3
- while(acc>=FIXED_DT){fdm.step();acc-=FIXED_DT}
+ while(acc>=FIXED_DT){
+  acc-=FIXED_DT
+  if(s[31]===9&&!u[15]){
+   const mid=!!(s[56]&64)
+   if((values[14]&HOLD)||(!repeat&&!(mid&&depart))){acc=0;break}
+   if(!mid){
+    // The FDM stops its clock at the terminal. Count fixed simulation ticks.
+    s[19]+=FIXED_DT
+    if(++waitTicks===DWELL){
+     lastWait={stop:'final',ticks:waitTicks}
+     cycles++;startRoute()
+    }
+    continue
+   }
+   if(waitTicks===DWELL||depart){
+    lastWait={stop:'intermediate',ticks:waitTicks}
+    if(routes[routeId].ground<0){
+     startRoute(true)
+     fdm.step()
+     continue
+    }
+   }
+   fdm.step()
+   waitTicks=s[31]===9&&(s[56]&64)?waitTicks+1:0
+  }else{
+   fdm.step()
+   waitTicks=0
+  }
+ }
  publish()
 }
 self.onmessage=({data:d})=>{
@@ -71,7 +133,7 @@ self.onmessage=({data:d})=>{
 }
 async function start(){
 
- const wasm=await WebAssembly.instantiateStreaming(fetch(new URL('./flight_deck.wasm',import.meta.url)),{math:Math})
+ const wasm=await WebAssembly.instantiateStreaming(fetch(new URL('./flight_fdm.wasm',import.meta.url)),{math:Math})
  fdm=wasm.instance.exports
  u=new Float64Array(fdm.memory.buffer,fdm.input(),40)
  s=new Float64Array(fdm.memory.buffer,fdm.output(),81)

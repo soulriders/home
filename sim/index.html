@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data: https://cyberjapandata.gsi.go.jp https://server.arcgisonline.com https://assets.cms.plateau.reearth.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/; style-src 'self' 'sha256-vKq8bYZ0kw9VqER2bf6X1VFrA6APiXd8/CQCJKPDq14=' https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/; style-src-attr 'unsafe-hashes' 'sha256-BVJq0J0CcoIBO7ikkmisQ5kYoOnqxRUC37ihQ3YWZQQ=' 'sha256-GU5zilGWFiRrmr4xJeDjQZKuKRcLO8ZT+o0Avfni8Sw='; img-src 'self' blob: data: https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/; connect-src 'self' blob: data: https://cyberjapandata.gsi.go.jp https://server.arcgisonline.com https://assets.cms.plateau.reearth.io https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/ https://api.cesium.com https://assets.ion.cesium.com https://tile.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>RCVPOWER · LAMBDA · Flight Simulator</title>
 <link rel="icon" href="data:,">
 <script type="module" src="./locale.js"></script>
@@ -23,12 +23,32 @@
 </select></h1>
 
 <div id="layers"><select id="source" aria-label="배경 지도">
-<option value="esri">Esri 위성 + PLATEAU 3D</option><option value="gsi">GSI 실사 + PLATEAU 3D</option></select></div>
+<option value="esri">Esri 위성 + PLATEAU 3D</option><option value="gsi">GSI 실사 + PLATEAU 3D</option>
+<option value="cesium">CesiumJS · Google 3D (ion)</option>
+<option value="google">Google 3D Tiles (API)</option>
+</select><button id="config" aria-haspopup="dialog" aria-controls="mapConfig" data-map="key"></button></div>
+<dialog id="mapConfig" aria-labelledby="mapTitle" aria-describedby="mapInfo">
+ <h2 id="mapTitle" data-map="title"></h2>
+ <p id="mapInfo" data-map="info"></p>
+ <section data-provider="cesium">
+  <label for="ionToken" data-map="ion"></label>
+  <a href="https://ion.cesium.com/tokens" target="_blank" rel="noopener noreferrer" data-map="link"></a>
+  <input id="ionToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button data-delete data-map="remove"></button><button data-apply data-map="apply"></button>
+ </section>
+ <section data-provider="google">
+  <label for="googleKey" data-map="google"></label>
+  <input id="googleKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button data-delete data-map="remove"></button><button data-apply data-map="apply"></button>
+ </section>
+ <div><span role="status" id="mapStatus"></span><button id="mapCancel" data-map="cancel"></button></div>
+</dialog>
 
 <div id="models" class="group"><button>LAMBDA V3 <small>7 kg</small></button><button>LAMBDA V3-500 <small>500 kg</small></button></div>
 </section>
 <section id="view" aria-label="비행 장면">
 <canvas id="world"></canvas>
+<div id="cesium" hidden></div>
 <canvas id="ladder" hidden></canvas>
 <div class="phase glass"><i></i><b id="phase">쇼난</b><time></time><span id="hudTrip" hidden></span><span id="protect" hidden role="status"></span></div>
 <div id="cams" class="glass group"><button>추적</button><button title="조종석 (C)" aria-keyshortcuts="C">조종석</button><button>FPV</button><button>관제탑</button><button>궤도</button><button title="공항 전경">전경</button></div>
@@ -39,7 +59,7 @@
 
 <div id="guide"></div>
 <aside id="data" class="glass">
-<div class="panelHead"><button id="fold" aria-expanded="true" aria-controls="instruments">패널 접기</button><button id="apToggle" aria-keyshortcuts="Z" aria-pressed="true">항로 자동 중 · 해제(Z)</button><button id="keyToggle" aria-pressed="false" aria-controls="keys">조종키</button><div id="engine">WASM 준비 중</div></div>
+<div class="panelHead"><button id="fold" aria-expanded="true" aria-controls="instruments">패널 접기</button><button id="apToggle" aria-keyshortcuts="Z" aria-pressed="true">항로 자동 중 · 해제(Z)</button><button id="keyToggle" aria-pressed="false" aria-controls="keys">조종키</button><button id="loop" type="button" aria-pressed="true" class="on">운항 루프</button><div id="engine">WASM 준비 중</div></div>
 <div id="instruments">
 <div id="flight-modes" class="group">
 <div id="modes" class="group"><button>자동비행</button><button hidden></button><button hidden></button><button>수동 조종</button><button>오토파일럿</button></div>
@@ -48,7 +68,6 @@
 </div>
 <div id="controlLaw"></div><div id="panelTrip" hidden></div><div id="fc"></div>
 <div id="manualHelp" hidden><b id="throttle"></b>　↑/Shift 추력+ · ↓/Ctrl 추력−<br>S 기수↑ · W 기수↓ · [ ] 틸트</div>
-<div id="clearance" hidden></div>
 <div id="cruise" class="group" aria-label="순항 배분"><button>4축(G2정지)</button><button>분할(G2공통)</button><button>8축 전체</button></div>
 <div id="switches" role="group" aria-label="비행 조건">
 <button aria-pressed="true" title="끄면 이상화 데모">FC 에뮬</button>
@@ -90,7 +109,6 @@
 <button id="demo">처음부터 자동비행</button><span id="summary"></span>
 
 </section>
-<footer>체험용 시뮬레이션입니다. 실제 비행이나 인증 성능을 나타내지 않습니다.</footer>
 </main>
 </body>
 </html>

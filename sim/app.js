@@ -1,3 +1,4 @@
+import {createMapLayer} from './cesium-layer.js'
 import {translateUI,localizeRoute} from './strings.js'
 import {createDeck} from './cockpit747.js'
 import * as T from './vendor/three.module.min.js'
@@ -14,7 +15,7 @@ const visual=new T.Vector3(),local=p=>toWorld(p).sub(visual)
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 
 const canvas=$('#world'),view=$('#view'),hud=$('#ladder'),ctx=hud.getContext('2d')
-const renderer=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true})
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,logarithmicDepthBuffer:true})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.03,260000)
 renderer.outputColorSpace=T.SRGBColorSpace
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -67,7 +68,7 @@ function illuminate(cam){
  sky.position.copy(cam.position)
  const alt=Math.max(0,origin.y+cam.position.y)
  uniforms.rayleigh.value=1.65/(1+alt/7000)
- scene.fog.density=.000094/(1+alt/700)
+ if(scene.fog)scene.fog.density=.000094/(1+alt/700)
  const span=cam===camera&&cam.fov===47&&cam.position.length()>350?600:1.4*scale()
  const c=sun.shadow.camera
  Object.assign(c,{left:-span,right:span,top:span,bottom:-span,near:.1,far:span*4+Math.max(0,s.y)*2})
@@ -88,6 +89,7 @@ await Promise.all([4,3].map(async n=>{
  bridge.scenario(scenes[id].dest)
 }))
 let siteId='scenary-4',environment=loadSite()
+const maps=createMapLayer({scene,renderer,sky,environment:()=>environment})
 function loadSite(){
  const environment=airport(scene,renderer,siteId)
  const spec=environment.spec
@@ -110,6 +112,7 @@ picker.onchange=()=>{
  environment.dispose()
  siteId=picker.value
  environment=loadSite()
+ maps.siteChanged()
  reset(0)
 }
 
@@ -184,10 +187,24 @@ let manualNotice=0,diversion=null
 const autoActive=()=>s.mode!==3||!!u[13]||navMode()===3
 const cityControl=()=>!!environment.spec.dest&&(s.mode===0||!!u[13])
 const mission=()=>!!u[13]||s.mode<3||navMode()!==0
+const autoButton=$('#modes button'),autoLabel=autoButton.textContent
+const canResumeRoute=()=>(s.mode===3||s.mode===4)&&inFlight()
 function controlLaw(){
  const auto=autoActive()
  apToggle.setAttribute('aria-pressed',auto)
- apToggle.textContent=lang!=='ko'?(auto?(mission()?translateUI('항로 자동 중 · 해제(Z)'):'AP ON · Z'):'AP OFF · Z'):!auto?'AP OFF · 켜기':mission()?translateUI('항로 자동 중 · 해제(Z)'):'AP ON · 끄기(Z)'
+ const resume=canResumeRoute()
+ if(resume!==autoButton.hasAttribute('aria-keyshortcuts')){
+  const [target,other]=resume?[autoButton,apToggle]:[apToggle,autoButton]
+  other.removeAttribute('aria-keyshortcuts')
+  target.setAttribute('aria-keyshortcuts','Z')
+  autoButton.textContent=autoLabel+(resume?' (Z)':'')
+  const disc=$('[data-key="disc"]')
+  if(disc){
+   disc.textContent=resume?'AP OFF':'AP OFF (Z)'
+   disc.title=translateUI('자동조종 해제 (Z)').replace(' (Z)',resume?'':' (Z)')
+  }
+ }
+ apToggle.textContent=resume?(auto?'AP ON':'AP OFF'):lang!=='ko'?(auto?(mission()?translateUI('항로 자동 중 · 해제(Z)'):'AP ON · Z'):'AP OFF · Z'):!auto?'AP OFF · 켜기':mission()?translateUI('항로 자동 중 · 해제(Z)'):'AP ON · 끄기(Z)'
  $('#controlLaw').textContent=lang!=='ko'?(!auto?'MANUAL · AP OFF':mission()?'AUTO · LNAV/VNAV':'AP · SPD/ALT/VS/HDG'):!auto?'수동 조종  /  MANUAL · AP OFF':mission()?'항로 임무  /  AUTO · LNAV/VNAV':'오토파일럿  /  AP · SPD/ALT/VS/HDG'
 }
 const routePlan=()=>u[13]||navMode()===2?diversion:cityControl()?(s.returning?environment.spec.dest.back:environment.spec.dest.path):null
@@ -201,6 +218,7 @@ apToggle.onclick=()=>{
 }
 const STANDBY=64,takeoff=$('#takeoff'),rtl=$('#rtl')
 function setRtl(on){
+ if(on)cancelLoop()
  u[13]=+on
  rtl.setAttribute('aria-pressed',on)
  const auto=s.mode!==3||on
@@ -209,6 +227,7 @@ function setRtl(on){
  apToggle.disabled=false
  controlLaw()
  apToggle.title=auto?translateUI('오토파일럿 해제 (Z)'):translateUI('현재 고도·방위로 오토파일럿 시작 (Z)')
+ if(canResumeRoute())apToggle.title=apToggle.title.replace(' (Z)','')
  $('#manualHelp').hidden=auto
  if(on&&environment.spec.dest){
   const d=environment.spec.dest
@@ -311,20 +330,6 @@ group('flaps',i=>{
 function showTargets(){
  const route=cityControl()||!!routePlan(),d=environment.spec.dest
  ap.classList.toggle('route',route)
- const info=$('#clearance')
- info.hidden=!route
- if(route){
-  const path=routePlan()||d.path
-  const margin=u[19]+d.base-path.peak,now=state[1]+d.base-path.peak
-  const signed=n=>(n>=0?'+':'')+Math.round(n)
-  info.textContent=(path.unknown?translateUI('지도 밖 일부 미확인 · '):margin<40?translateUI('여유 부족 · '):'')+(path.legs?translateUI('확인 격자 최고 '):translateUI('경로 최고 '))+path.peak+translateUI(' m MSL · 여유 현재 ')+signed(now)+translateUI(' / 목표 ')+signed(margin)+' m'
-  info.classList.toggle('low',margin<40||path.unknown>0)
-  info.title='100 m grid · '+path.count
-  if(!path.count||lang!=='ko'){
-   info.textContent=label('시뮬레이션 경로 · 장애물 이격 미확인','Simulated route · obstacle clearance unverified','模擬経路・障害物との間隔は未確認')
-   info.classList.remove('low')
-  }
- }
  const holding=!(u[14]&STANDBY)&&!u[13]&&!u[18]&&captured()
  altitudeMode.textContent=u[13]?'RTL':u[18]?'GLIDE':!u[19]?'VS':holding?'ALT HOLD':'ALT SEL'
  targets.SPD.textContent=u[15]+' km/h'
@@ -335,7 +340,31 @@ function showTargets(){
 glide.onclick=()=>{
  u[18]=+!u[18];glide.setAttribute('aria-pressed',!!u[18]);bridge.setInputs(u)
 }
+const loop=$('#loop'),LOOP=1<<17,DEPART=1<<18,HOLD=1<<19
+let loopOn=true,loopArmed=false
+function armLoop(){
+ if(loopOn&&loopArmed&&s.mode===0&&!u[13])u[14]|=LOOP
+ else u[14]&=~LOOP
+}
+function cancelLoop(){
+ loopArmed=false
+ armLoop()
+ if(s.dwell||s.done)u[14]|=HOLD
+ bridge.setInputs(u)
+ $('#phase').removeAttribute('data-wait')
+}
+loop.onclick=()=>{
+ loopOn=!loopOn
+ loop.classList.toggle('on',loopOn)
+ loop.setAttribute('aria-pressed',String(loopOn))
+ if(!loopOn&&(s.dwell||s.done))cancelLoop()
+ else {armLoop();bridge.setInputs(u)}
+ display()
+}
 function launch(){
+ loopArmed=s.mode===0
+ u[14]&=~HOLD
+ armLoop()
  u[14]&=~STANDBY
  if(u[13])setRtl(false)
  takeoff.disabled=true
@@ -343,6 +372,11 @@ function launch(){
  bridge.setInputs(u)
 }
 takeoff.onclick=()=>{
+ if(s.dwell){
+  s.mode=u[7]=0;setNav(0);active('modes',0)
+  u[14]|=DEPART
+  launch();return
+ }
  if(!(u[14]&STANDBY))reset()
  if(s.mode===3){
   u[4]=u[5]=90
@@ -353,6 +387,10 @@ takeoff.onclick=()=>{
 const flown=[]
 let launchMode=0
 function reset(mode=s.mode,start=false){
+ loopArmed=start&&mode===0
+ u[14]&=~(LOOP|HOLD|DEPART)
+ s.dwell=false;s.waitTicks=0
+ $('#phase').removeAttribute('data-wait')
  flown.length=0
  deck.reset();u[14]=(u[14]&~49155)|2;active('cruise',2)
  launchMode=mode
@@ -365,7 +403,7 @@ function reset(mode=s.mode,start=false){
  u[18]=0;glide.disabled=false;glide.setAttribute('aria-pressed',false)
  ap.inert=false
  showTargets()
- resetting=true;s.mode=mode;s.done=false;keys.clear();pause(false)
+ resetting=true;s.mode=mode;armLoop();s.done=false;keys.clear();pause(false)
  u.set([0,0,0,0,90,90,+s.large,mode,1,rate,0,0,0])
  setRtl(false)
  bridge.reset(u)
@@ -385,6 +423,7 @@ function selectCam(i){
 group('cams',i=>selectCam([0,5,1,2,3,4][i]))
 let requested
 async function selectModel(i){
+ cancelLoop()
  requested=i
  const notice=$('#notice')
  notice.textContent='LAMBDA …'
@@ -423,13 +462,28 @@ function manualThrottle(){
  }
  return Math.min(1,(thrust>0?thrust:weight)/((four?4:8)*max))
 }
+function inFlight(){
+ return !(u[14]&STANDBY)&&!s.done&&!s.dwell&&state[31]!==8&&state[31]!==11
+}
 function selectMode(i,defer=false){
+ if(i>=3)cancelLoop()
  if(i===3)u[14]&=~49152
- const airborne=!(u[14]&STANDBY)&&!s.done&&state[31]!==8&&state[31]!==11
+ const airborne=inFlight()
  if(i===s.mode&&!(i===3&&u[13]||i===4&&(u[13]||navMode())))return
  if(s.done&&i===3){
   s.mode=u[7]=3;u[0]=0;u[4]=u[5]=90;setNav(0);setRtl(false)
   active('modes',3);bridge.setInputs(u);return
+ }
+ if(airborne&&i===0){
+  // Keep the worker, flight state and current leg. Only guidance changes.
+  manualNotice=0;diversion=null;keys.clear()
+  u[18]=0;glide.setAttribute('aria-pressed',false)
+  u[14]&=~49152
+  if(environment.spec.dest)u[19]=environment.spec.dest.alt
+  s.mode=u[7]=0;setNav(0);setRtl(false);active('modes',0)
+  loopArmed=true;armLoop()
+  if(!defer)bridge.setInputs(u)
+  return
  }
  if(i<3||s.done||state[31]===11)return reset(i)
  if(!airborne){
@@ -471,7 +525,8 @@ function level(){
 }
 $('#lvl').onclick=level
 $('#land').onclick=()=>{
- if(s.done)return
+ cancelLoop()
+ if(s.done||s.dwell){display();return}
  selectMode(4,true);setRtl(false);setNav(3);showTargets();bridge.setInputs(u)
 }
 function selectTilt(i){
@@ -487,7 +542,10 @@ $('#demo').onclick=()=>{
  rate=1;$('#speed').textContent='1×'
  reset(0,true)
 }
-$('#pause').onclick=()=>s.done?reset():pause(!paused)
+$('#pause').onclick=()=>{
+ if((s.done||s.dwell)&&!(u[14]&LOOP))return
+ pause(!paused);u[10]=+paused;bridge.setInputs(u)
+}
 async function full(){
  if(document.fullscreenElement)await document.exitFullscreen()
  else if($('main').requestFullscreen)await $('main').requestFullscreen()
@@ -514,11 +572,13 @@ function direct(code){
  controls(0)
 }
 function key(e,down){
+ if($('#mapConfig').open||e.target.matches?.('input[type=password]'))return
 
  if(e.code==='KeyR'&&down&&!e.repeat)reset()
  const k=e.code.replace(/(Control|Shift)Right/,'$1Left')
  if(k==='KeyZ'&&down&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
-  if(cam===5)deck.command('disc')
+  if(canResumeRoute())selectMode(0)
+  else if(cam===5)deck.command('disc')
   else apToggle.click()
  }
  if(k in bindings&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
@@ -584,6 +644,7 @@ const deck=createDeck({view,look,camera,manualThrottle,
    const [x,z]=homeXY(),p=toWorld(new T.Vector3(x,0,z));return [p.x,p.z]
   },
   route(mode){
+   if(mode===0&&inFlight())return selectMode(0)
    if(s.mode===mode&&!u[13]&&!navMode())return
    setNav(0);s.mode=u[7]=mode;setRtl(false);active('modes',mode);keys.clear()
   },
@@ -599,6 +660,7 @@ active('models',1)
 await selectModel(1)
 let firstFrame,loadingSince=performance.now()
 window.addEventListener('pagehide',()=>{
+ maps.destroy()
  bridge.destroy()
  environment.dispose()
  renderer.dispose()
@@ -718,6 +780,7 @@ function frame(body){
  camera.updateMatrixWorld()
  illuminate(camera)
  environment.update(camera,s,origin,visual)
+ maps.render(camera)
  // Start the tile traversal before drawing the opening view.
  if(!firstFrame && performance.now()-loadingSince<2200 &&
     (environment.stats.loaded<18 || !environment.stats.models))return false
@@ -985,7 +1048,7 @@ function display(){
  const arrived=navMode()===2&&!!(state[56]&32)
  $('#navLabel').textContent=u[13]?translateUI('RTL · 출발점'):arrived?translateUI('LOITER · 도착'):[translateUI('GOTO · 지도 클릭'),'LOITER','GOTO','LAND HERE'][navMode()]
  if(navMode()===2)active('nav',arrived?1:-1)
- if(!resetting)takeoff.disabled=!(u[14]&STANDBY||s.done||crashed)
+ if(!resetting)takeoff.disabled=!(u[14]&STANDBY||s.done||s.dwell||crashed)
  const captureHeight=(pad?.tour||pad?.id===3)&&cityControl()?30:20
  const landing=state[31]===6&&d<4&&s.y<=captureHeight+2
  $('.phase').classList.toggle('crash',crashed)
@@ -1005,15 +1068,23 @@ function display(){
 
  $('#throttle').textContent=translateUI('스로틀 ')+Math.round(100*u[0])+'%'
  if(landing&&Math.abs(s.y-captureHeight)<.3&&Math.abs(s.vz)<.3)$('#phase').textContent=captureHeight+translateUI(' m 호버 정렬')
- if(s.dwell){
-  $('#phase').textContent=translateUI('목적지 착륙 완료 · 복귀 이륙 대기')
-  $('#guide').textContent=pad.label+translateUI(' · 0 RPM · 0 N · 오차 ')+d.toFixed(2)+' m'
- }else if(s.returning){
+ if(s.returning){
   $('#phase').textContent=s.done?translateUI('왕복 완료 · 0 RPM'):landing?translateUI('복귀 · 수직 착륙'):translateUI('왕복 · 출발지 복귀')
   $('#guide').textContent=environment.spec.start.name+(s.done?' · 0 RPM · 0 N':' · '+d.toFixed(1)+' m')
  }
  if(cityControl()&&!crashed&&state[57]===5)$('#phase').textContent=flightLabel(state)
  if(pad?.tour&&s.trip&&!s.done&&state[57]===5&&s.mode===0)$('#guide').textContent=s.trip.name+' · '+(s.trip.dist/1000).toFixed(2)+' km'
+ const parked=s.dwell||s.done
+ const waiting=parked&&!!(u[14]&LOOP)&&!(u[14]&HOLD)
+ $('#phase').toggleAttribute('data-wait',waiting)
+ if(waiting){
+  const left=Math.ceil((7200-s.waitTicks)/240)
+  $('#phase').textContent=translateUI('착륙 완료 · 재이륙')+' '+left+'s'
+  $('#guide').textContent=paused?translateUI('운항 루프 일시정지'):(s.dwell?pad.name:environment.spec.start.name)+' · 0 RPM · 0 N'
+ }else if(s.dwell){
+  $('#phase').textContent=translateUI('착륙 정지')
+  $('#guide').textContent=pad.name+' · 0 RPM · 0 N'
+ }
  if(s.mode===3&&s.done){
   $('#phase').textContent=translateUI('착륙 완료 · 수동 조종')
   $('#guide').textContent=translateUI('0 RPM · 0 N · 수동 조종')
@@ -1047,7 +1118,7 @@ function display(){
  $('#engine').title=translateUI('실속 표시는 |α| > 16.5° 기준으로 수직 이착륙 중에도 켜집니다.')
  $('#engine').textContent='240 Hz'+(s.pad&&s.mode===3?' · PAD':'')+(s.stall?' · STALL':'')
  $('#engine').classList.toggle('warn',s.stall)
- $('#summary').textContent=(s.large?'500':'7')+' kg   ·   '+((flags&STANDBY||s.done)?$('#cruise [aria-pressed=true]').textContent+' · 0 RPM · '+Math.round(state[26])+' N':bars.filter(b=>b.parentNode.dataset.mode==='1').length+'/8   ·   '+Math.round(s.v*3.6)+' km/h')+'   ·   '+Math.round(s.y)+' m AGL   ·   G1 '+deg(s.g1)+'  G2 '+deg(s.g2)
+ $('#summary').textContent=(s.large?'500':'7')+' kg   ·   '+((flags&STANDBY||s.done||s.dwell)?$('#cruise [aria-pressed=true]').textContent+' · 0 RPM · '+Math.round(state[26])+' N':bars.filter(b=>b.parentNode.dataset.mode==='1').length+'/8   ·   '+Math.round(s.v*3.6)+' km/h')+'   ·   '+Math.round(s.y)+' m AGL   ·   G1 '+deg(s.g1)+'  G2 '+deg(s.g2)
 
  map()
 }
@@ -1080,7 +1151,7 @@ const phases=lang==='en'?['Ready','Takeoff','Runway','Transition','Cruise','Tran
 function animate(now){
  requestAnimationFrame(animate)
  const wallDt=Math.max(0,(now-last)/1000);controls(Math.min(.2,wallDt));last=now
- if(!bridge.readConsistentState(state))return
+ if(!bridge.readConsistentState(state,s))return
  origin.fromArray(state)
  const pos=point.copy(origin).applyAxisAngle(axisY,-15*rad)
  rotation.setFromQuaternion(new T.Quaternion().fromArray(state,6),'YXZ')
@@ -1094,7 +1165,8 @@ function animate(now){
  Object.assign(s,{x:pos.x,ground,y:Math.max(0,pos.y-ground),z:pos.z,v:state[16],vz:state[4],h:-rotation.y/rad,pitch:rotation.x/rad,roll:-rotation.z/rad,
  g1:state[29],g2:state[30],time:state[19],dwell:!!(state[56]&64),returning:!!(state[56]&128),done:state[31]===9&&!(state[56]&64),stall:state[57]!==9&&state[31]!==11&&state[57]!==10&&!(state[31]===9&&pos.y<.05)&&Math.abs(state[17])>16.5,
  phase:phases[state[31]]+(state[31]===7?' '+Math.round(100*u[0])+'%':'')})
- if(s.done&&!resetting){if(u[13])setRtl(false);if(!paused)pause(true)}
+ if(!s.dwell)u[14]&=~DEPART
+ if(s.done&&!resetting&&!(u[14]&LOOP)){if(u[13])setRtl(false);if(!paused)pause(true)}
  if(resetting&&!s.done&&cam===3)az=28-(environment.spec.start?.hdg_deg??s.h)
  if(!s.done)resetting=false
  if((pad?.id===3||pad?.tour)&&cityControl()&&!resetting&&!u[13]){
@@ -1123,5 +1195,5 @@ function animate(now){
   if(window.parent!==window)window.focus()
  }
 }
-export {firstFrame,state,environment,scene,camera,renderer,look,s,cam}
+export {maps,firstFrame,state,environment,scene,camera,renderer,look,s,cam}
 requestAnimationFrame(animate)

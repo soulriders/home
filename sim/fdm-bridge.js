@@ -17,7 +17,7 @@ export function createFdmBridge(){
  const worker=new Worker(new URL('./physics.worker.js',import.meta.url),{type:'module'})
  let snapshot,revision=0
  worker.onmessage=({data})=>{
-  if(data.revision===revision)snapshot=data.snapshot
+  if(data.revision===revision)snapshot=data
  }
  return {
   setInputs(values){worker.postMessage({values})},
@@ -27,9 +27,12 @@ export function createFdmBridge(){
    worker.postMessage({values,revision:++revision})
   },
   destroy(){worker.terminate()},
-  readConsistentState(out){
+  readConsistentState(out,flight){
    if(!snapshot)return false
-   out.set(snapshot)
+   out.set(snapshot.snapshot)
+   flight.waitTicks=snapshot.waitTicks
+   flight.cycles=snapshot.cycles
+   flight.lastWait=snapshot.lastWait
    return true
   }
  }

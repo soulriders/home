@@ -1,14 +1,9 @@
 import {translateUI} from './strings.js'
 const lang = new URLSearchParams(location.search).get('lang')
 document.documentElement.lang = ['en','ja'].includes(lang) ? lang : 'ko'
-const notices = {
- ko: '체험용 시뮬레이션입니다. 실제 비행이나 인증 성능을 나타내지 않습니다.',
- en: 'Simulation only. This demo does not represent real flight or certified performance.',
- ja: '体験用シミュレーションです。実際の飛行や認証性能を示すものではありません。'
-}
-document.querySelector('footer').textContent = notices[document.documentElement.lang]
+document.querySelector('#loop').textContent=translateUI('운항 루프')
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape' && window.parent!==window){
+ if(e.key==='Escape' && !document.querySelector('#mapConfig').open && window.parent!==window){
   e.preventDefault()
   window.parent.postMessage({ type: 'rcv-sim-close' }, window.location.origin)
  }
@@ -18,7 +13,7 @@ if(lang==='en'||lang==='ja'){
  const labels=(query,words)=>document.querySelectorAll(query).forEach((el,i)=>el.textContent=words[i])
  labels('#scene option',en?['Shonan Coast · Ofuna','Tokyo Midtown · Disneyland']:['湘南海岸・大船','東京ミッドタウン・ディズニーランド'])
  labels('#demo',[en?'Fly from start':'最初から自動飛行'])
- labels('#source option',['Esri '+(en?'Satellite':'衛星')+' + PLATEAU 3D','GSI '+(en?'Imagery':'航空写真')+' + PLATEAU 3D'])
+ labels('#source option:nth-child(-n+2)',['Esri '+(en?'Satellite':'衛星')+' + PLATEAU 3D','GSI '+(en?'Imagery':'航空写真')+' + PLATEAU 3D'])
  labels('#cams button',en?['Follow','Cockpit','FPV','Tower','Orbit','Wide']:['追尾','操縦席','FPV','管制塔','旋回','全景'])
  labels('#cruise button',en?['4 rotors','Split','All 8 rotors']:['4軸','分割','全8軸'])
  labels('#modes button',en?['Auto','','','Manual','AP']:['自動','','','手動','AP'])
@@ -47,3 +42,26 @@ if(lang==='en'||lang==='ja'){
   }
  }
 }
+
+const mapStrings={
+ attribution:['출처','Attribution','出典'],providers:['데이터 제공','Data provided by','データ提供'],
+ key:['API 키','API Key','APIキー'],
+ title:['3D 지도 설정','3D map settings','3D マップ設定'],
+ info:['사용할 서비스의 키를 입력하세요. 이 브라우저에 저장되므로 공용 기기에서는 사용 후 삭제하세요. 서비스 이용료가 발생할 수 있습니다.',
+  'Enter a credential for one service. It stays in this browser. On shared devices, delete it after use. Provider charges may apply.',
+  '利用するサービスの認証情報を入力してください。このブラウザに保存されます。共用端末では使用後に削除してください。利用料が発生する場合があります。'],
+ ion:['Cesium ion 토큰','Cesium ion token','Cesium ion トークン'],
+ google:['Google Map Tiles API 키','Google Map Tiles API key','Google Map Tiles API キー'],
+ link:['토큰 관리 ↗','Manage tokens ↗','トークン管理 ↗'],
+ remove:['삭제','Delete','削除'],apply:['적용','Apply','適用'],cancel:['닫기','Close','閉じる'],
+ saved:['저장됨 · 다시 입력하면 교체','Saved · enter a new value to replace','保存済み・再入力で変更'],
+ missing:['먼저 값을 입력하세요.','Enter a value first.','認証情報を入力してください。'],
+ deleted:['삭제했습니다.','Deleted.','削除しました。'],
+ storage:['브라우저 저장소를 사용할 수 없습니다.','Browser storage is unavailable.','ブラウザの保存領域を利用できません。'],
+ loading:['3D 지도를 불러오는 중…','Loading 3D map…','3D マップを読み込み中…'],
+ error:['3D 지도를 불러올 수 없어 기본 지도로 돌아왔습니다. 키와 연결을 확인하세요.',
+  '3D map unavailable. Previous map restored. Check the credential and connection.',
+  '3D マップを読み込めないため、元の地図に戻しました。認証情報と接続を確認してください。']
+}
+export const mapText=k=>mapStrings[k][lang==='en'?1:lang==='ja'?2:0]
+for(const node of document.querySelectorAll('[data-map]'))node.textContent=mapText(node.dataset.map)

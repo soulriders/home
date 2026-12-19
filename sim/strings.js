@@ -1,6 +1,10 @@
 const lang = typeof document==='undefined'?'ko':new URLSearchParams(location.search).get('lang')
 const column = lang==='en'?0:lang==='ja'?1:-1
 const messages = {
+  "운항 루프": ["Flight Loop", "運航ループ"],
+  "착륙 완료 · 재이륙": ["Landed · Next takeoff", "着陸完了・再離陸"],
+  "착륙 정지": ["Landed · Holding", "着陸完了・停止中"],
+  "운항 루프 일시정지": ["Flight loop paused", "運航ループ一時停止中"],
   "GOTO · 지도 클릭": ["GOTO · Click map", "GOTO・地図クリック"],
   "RTL · 출발점": ["RTL · Home", "RTL・出発点"],
   "LOITER · 도착": ["LOITER · Arrived", "LOITER・到着"],
@@ -47,10 +51,6 @@ const messages = {
   "직진": ["Straight", "直進"],
   "선회대기": ["Loiter", "旋回待機"],
   "현위치착륙": ["Land here", "現在地着陸"],
-  "지도 밖 일부 미확인 ·": ["Coverage incomplete ·", "範囲外あり・"],
-  "여유 부족 ·": ["Low clearance ·", "間隔不足・"],
-  "확인 격자 최고": ["Grid max", "格子最高"],
-  "경로 최고": ["Route max", "経路最高"],
   "m MSL · 여유 현재": ["m MSL · clearance", "m MSL・現在の余裕"],
   "/ 목표": ["/ target", "/ 目標"],
   "W 기수↓": ["W Pitch ↓", "W 機首↓"],
@@ -85,7 +85,6 @@ const messages = {
   "드래그 시선 이동 · 휠 줌 · 더블클릭 정면": ["Drag to look · scroll to zoom · double-click to center", "ドラッグで視点移動・ホイールでズーム・ダブルクリックで正面"],
   "스로틀": ["Throttle", "スロットル"],
   "m 호버 정렬": ["m hover alignment", "m ホバリング整列"],
-  "목적지 착륙 완료 · 복귀 이륙 대기": ["Landed · awaiting return", "目的地着陸・帰還待機"],
   "· 0 RPM · 0 N · 오차": ["· 0 RPM · 0 N · offset", "・0 RPM・0 N・誤差"],
   "왕복 완료 · 0 RPM": ["Trip complete · 0 RPM", "往復完了・0 RPM"],
   "복귀 · 수직 착륙": ["Return · landing", "帰還・垂直着陸"],

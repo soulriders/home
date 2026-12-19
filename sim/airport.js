@@ -356,10 +356,7 @@ function airfield(world){
   else settle()
  }
  const draco=new DRACOLoader().setDecoderPath('./vendor/').setWorkerLimit(2)
- const $=id=>document.getElementById(id),source=$('source')
- source.value=home
-
- $('notice').textContent=''
+ const $=id=>document.getElementById(id)
  let free=home
  function stream(url,district=false){
 
@@ -468,8 +465,8 @@ function airfield(world){
   }
  }
 
- source.onchange=()=>{
-  if(free!==source.value)switchPhoto(free=source.value)
+ function setRaster(mode){
+  if(free!==mode)switchPhoto(free=mode)
  }
 
  function dispose(){
@@ -490,9 +487,8 @@ function airfield(world){
    mat.dispose()
   })
   ground.clear();site.clear();worldGroup.clear()
-  source.onchange=null
  }
- return {worldGroup,pads,tower,rad,stats,layers,spec,frame,dispose,sample,update(camera,s,origin,visual=origin){
+ return {worldGroup,geo,setRaster,pads,tower,rad,stats,layers,spec,frame,dispose,sample,update(camera,s,origin,visual=origin){
   worldGroup.position.copy(origin).negate()
   site.position.copy(origin).sub(visual).applyAxisAngle(axis,-15*rad)
   lights(s)
@@ -503,6 +499,7 @@ function airfield(world){
   }
 
   geo.updateWorldMatrix(true,false)
+  if(!worldGroup.visible)return
   for(const t of layers){
    if(!t)continue
 

@@ -10,11 +10,11 @@
     "hdg_deg": 195
   },
   "endPad": {
-    "name": "미드타운 옥상",
-    "lat": 35.665981826,
-    "lon": 139.731385554,
-    "ground_m": 270.033,
-    "hdg_deg": 195
+    "name": "디즈니랜드",
+    "lat": 35.6329,
+    "lon": 139.8804,
+    "ground_m": 5.33,
+    "hdg_deg": 275
   },
   "roundTrip": true,
   "waypoints": [
@@ -35,15 +35,6 @@
       "orbit_r_m": 0,
       "orbit_turns": 0,
       "orbit_dir": "CW"
-    },
-    {
-      "name": "디즈니랜드",
-      "lat": 35.6329,
-      "lon": 139.8804,
-      "alt_m": 410,
-      "orbit_r_m": 720,
-      "orbit_turns": 1,
-      "orbit_dir": "CCW"
     }
   ],
   "plateauTiles": [

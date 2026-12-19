@@ -1,0 +1,210 @@
+import * as T from './vendor/three.module.min.js'
+import {mapText} from './locale.js'
+
+const base='https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/'
+const storage={cesium:'rcv.cesium.ion.token',google:'rcv.google.tiles.key'}
+let library,firstIon=true
+function asset(tag,url){
+ return new Promise((resolve,reject)=>{
+  const el=document.createElement(tag)
+  if(tag==='script'){
+   el.crossOrigin='anonymous'
+   el.integrity='sha384-5oazsHA45lZs9jgvxUv40qbMATfjwmtR/wQePfqDAeIDIhGmSK2V0gpRoCpZVBzJ'
+   el.src=base+url
+  }else{
+   el.rel='stylesheet';el.href=base+url
+  }
+  el.onload=resolve
+  el.onerror=()=>{el.remove();reject(new Error('Map library unavailable'))}
+  document.head.append(el)
+ })
+}
+function loadCesium(){
+ window.CESIUM_BASE_URL=base
+ return library??=Promise.all([asset('link','Widgets/widgets.css'),asset('script','Cesium.js')])
+  .then(()=>window.Cesium).catch(err=>{library=null;throw err})
+}
+async function tiles(C,mode,value){
+ if(mode==='google'){
+  const url='https://tile.googleapis.com/v1/3dtiles/root.json?key='+encodeURIComponent(value)
+  return C.Cesium3DTileset.fromUrl(url,{showCreditsOnScreen:false})
+ }
+ C.Ion.defaultAccessToken=value
+ // In 1.124 the factory caches the ion endpoint by asset ID, even on rejection.
+ // Subsequent activations must request the endpoint for the current credential.
+ if(firstIon){
+  firstIon=false
+  return C.createGooglePhotorealistic3DTileset({onlyUsingWithGoogleGeocoder:true})
+ }
+ return C.Cesium3DTileset.fromIonAssetId(2275207,{accessToken:value,showCreditsOnScreen:true})
+}
+
+export function syncCamera(viewer,camera,env){
+ const C=window.Cesium,cam=viewer.camera
+ // frame is ECEF -> east/up/south. Keep both translations in double precision.
+ const toEarth=env.frame.clone().invert().multiply(env.geo.matrixWorld.clone().invert())
+ const pose=toEarth.multiply(camera.matrixWorld)
+ const vector=v=>new C.Cartesian3(v.x,v.y,v.z)
+ const position=new T.Vector3().setFromMatrixPosition(pose)
+ const direction=new T.Vector3(0,0,-1).transformDirection(pose)
+ const up=new T.Vector3(0,1,0).transformDirection(pose)
+ const aspect=camera.aspect,vertical=camera.fov*Math.PI/180
+ cam.frustum.aspectRatio=aspect
+ cam.frustum.fov=aspect>=1?2*Math.atan(Math.tan(vertical/2)*aspect):vertical
+ cam.frustum.near=camera.near
+ cam.setView({destination:vector(position),orientation:{direction:vector(direction),up:vector(up)}})
+}
+
+export function createMapLayer({scene,renderer,sky,environment}){
+ const $=id=>document.getElementById(id)
+ const source=$('source'),container=$('cesium'),credit=$('credit'),notice=$('notice')
+ const dialog=$('mapConfig'),status=$('mapStatus')
+ const original={background:scene.background,fog:scene.fog,color:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha()}
+ let raster='esri',mode=raster,viewer,tileset,revision=0,timeout,noticeTimer
+ function message(key){
+  clearTimeout(noticeTimer)
+  const text=key?mapText(key):''
+  notice.textContent=text
+  if(key==='error')noticeTimer=setTimeout(()=>{if(notice.textContent===text)notice.textContent=''},6500)
+ }
+ function overlay(active){
+  environment().worldGroup.visible=!active
+  sky.visible=!active
+  scene.fog=active?null:original.fog
+  scene.background=active?null:original.background
+  if(active)renderer.setClearColor(0x000000,0)
+  else renderer.setClearColor(original.color,original.alpha)
+ }
+ function release(){
+  clearTimeout(timeout)
+  if(viewer&&!viewer.isDestroyed())viewer.destroy()
+  viewer=tileset=null
+  if(window.Cesium)window.Cesium.Ion.defaultAccessToken=undefined
+  container.replaceChildren();container.hidden=true
+  credit.classList.remove('liveMap');credit.replaceChildren()
+  overlay(false)
+ }
+ function restore(error=false){
+  ++revision
+  release()
+  source.value=mode=raster
+  environment().setRaster(raster)
+  message(error?'error':null)
+ }
+ function createViewer(C){
+  const brand=document.createElement('span'),attribution=document.createElement('div')
+  brand.id='mapBrand';brand.textContent='Google Maps'
+  credit.replaceChildren(brand,attribution)
+  credit.classList.add('liveMap')
+  container.hidden=false
+  const v=new C.Viewer(container,{
+   globe:false,baseLayer:false,skyAtmosphere:new C.SkyAtmosphere(),
+   animation:false,timeline:false,geocoder:false,baseLayerPicker:false,sceneModePicker:false,
+   homeButton:false,helpButton:false,navigationHelpButton:false,navigationInstructionsInitiallyVisible:false,
+   fullscreenButton:false,vrButton:false,infoBox:false,selectionIndicator:false,projectionPicker:false,
+   useDefaultRenderLoop:false,showRenderLoopErrors:false,scene3DOnly:true,
+   creditContainer:attribution,creditViewport:$('view')
+  })
+  attribution.querySelector('.cesium-credit-expand-link').textContent=mapText('attribution')
+  $('view').querySelector('.cesium-credit-lightbox-title').textContent=mapText('providers')
+  const s=v.scene
+  s.screenSpaceCameraController.enableInputs=false
+  s.backgroundColor=C.Color.fromCssColorString('#a8d6ee')
+  s.fog.enabled=false
+  return v
+ }
+ async function select(next,value){
+  const id=++revision
+  release()
+  source.value=mode=next
+  message('loading')
+  const fail=()=>{if(id===revision)restore(true)}
+  timeout=setTimeout(fail,30000)
+  try{
+   const C=await loadCesium()
+   if(id!==revision)return
+   viewer=createViewer(C)
+   overlay(true)
+   const set=await tiles(C,next,value)
+   if(id!==revision){set.destroy();return}
+   tileset=viewer.scene.primitives.add(set)
+   set.tileFailed.addEventListener(()=>queueMicrotask(fail))
+   viewer.scene.renderError.addEventListener(()=>queueMicrotask(fail))
+   set.initialTilesLoaded.addEventListener(()=>{
+    if(id===revision){clearTimeout(timeout);message(null)}
+   })
+  }catch{fail()}
+ }
+ function saved(key){
+  try{return localStorage.getItem(storage[key])||''}catch{return ''}
+ }
+ function fields(section){
+  const key=section.dataset.provider,input=section.querySelector('input')
+  return {key,input}
+ }
+ function refresh(section){
+  const {key,input}=fields(section)
+  input.value=''
+  input.placeholder=saved(key)?mapText('saved'):''
+ }
+ function configure(requested){
+  status.textContent=''
+  dialog.querySelectorAll('section').forEach(refresh)
+  dialog.showModal()
+  dialog.querySelector('[data-provider="'+requested+'"] input')?.focus()
+ }
+ for(const section of dialog.querySelectorAll('section')){
+  const {key,input}=fields(section)
+  const apply=section.querySelector('[data-apply]')
+  apply.onclick=()=>{
+   const value=input.value.trim()||saved(key)
+   if(!value){status.textContent=mapText('missing');input.focus();return}
+   try{localStorage.setItem(storage[key],value)}
+   catch{status.textContent=mapText('storage');return}
+   dialog.close()
+   select(key,value)
+  }
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)apply.click()}
+  section.querySelector('[data-delete]').onclick=()=>{
+   try{localStorage.removeItem(storage[key])}
+   catch{status.textContent=mapText('storage');return}
+   if(mode===key)restore()
+   refresh(section);status.textContent=mapText('deleted')
+  }
+ }
+ dialog.onclose=()=>{
+  dialog.querySelectorAll('input').forEach(el=>el.value='')
+  source.value=mode
+ }
+ $('config').onclick=()=>configure(mode in storage?mode:'cesium')
+ $('mapCancel').onclick=()=>dialog.close()
+ source.value=raster
+ source.onchange=()=>{
+  const next=source.value
+  if(next==='esri'||next==='gsi'){raster=next;restore();return}
+  const value=saved(next)
+  if(!value){
+   if(viewer||mode!==raster)restore()
+   configure(next)
+  }else select(next,value)
+ }
+ return {
+  get viewer(){return viewer},
+  get tileset(){return tileset},
+  siteChanged(){
+   environment().setRaster(raster)
+   overlay(!!viewer)
+  },
+  render(camera){
+   if(!viewer)return
+   try{
+    viewer.resize()
+    syncCamera(viewer,camera,environment())
+    viewer.render()
+   }catch{restore(true)}
+  },
+  destroy(){
+   ++revision;clearTimeout(noticeTimer);release()
+  }
+ }
+}
