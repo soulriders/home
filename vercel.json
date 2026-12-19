@@ -34,8 +34,16 @@
   ],
   "rewrites": [
     {
-      "source": "/api/cesium-ion/:path*",
-      "destination": "/api/cesium-ion?route=:path*"
+      "source": "/api/cesium-ion/status",
+      "destination": "/api/cesium-ion?route=status"
+    },
+    {
+      "source": "/api/cesium-ion/root",
+      "destination": "/api/cesium-ion?route=root"
+    },
+    {
+      "source": "/api/cesium-ion/tile/:route*",
+      "destination": "/api/cesium-ion?route=tile/:route*"
     }
   ],
   "headers": [
