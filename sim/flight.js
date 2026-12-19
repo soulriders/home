@@ -145,7 +145,7 @@ function livery(large){
    for(let i=0;i<3;i++)c.fillRect(512-112*side+62+i*9,156,6,13)
    c.restore()
   }
- },3072,1536)
+ },2048,1024)
  const wings=[false,true].map(right=>paint(c=>{
   if(right){c.translate(1024,0);c.scale(-1,1)}
   lettering(c,right?(large?'V3-500':'V3'):'LAMBDA',512,175,right?(large?489:220):570,139)

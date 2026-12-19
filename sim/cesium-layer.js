@@ -113,7 +113,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
  const source=$('source'),container=$('cesium'),credit=$('credit'),notice=$('notice')
  const dialog=$('mapConfig'),status=$('mapStatus')
  const original={background:scene.background,fog:scene.fog,color:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha()}
- let raster='esri',mode=raster,viewer,tileset,revision=0,timeout,noticeTimer
+ let raster='gsi',mode=raster,viewer,tileset,revision=0,timeout,noticeTimer
  let server='',uninstallWorker
  const ionOption=source.querySelector('[value="cesium"]')
  function updateServer(){
@@ -123,7 +123,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
  function limitReached(){
   server='limited'
   updateServer()
-  raster='esri'
+  raster='gsi'
   restore()
  }
  function message(text='',duration=0){
@@ -150,6 +150,7 @@ export function createMapLayer({scene,renderer,sky,environment}){
   overlay(false)
  }
  function restore(reason){
+  if(reason)raster='gsi'
   ++revision
   release()
   source.value=mode=raster
@@ -256,25 +257,28 @@ export function createMapLayer({scene,renderer,sky,environment}){
  $('config').onclick=()=>configure(mode in storage?mode:'cesium')
  $('mapCancel').onclick=()=>dialog.close()
  source.value=raster
- source.onchange=()=>{
+ const serverReady=proxyJson('/api/cesium-ion/status').then(data=>{
+  if(data.configured!==true)return
+  server=data.active===true&&data.remaining>0?'active':'limited'
+  updateServer()
+ },()=>{}) // An undeployed proxy leaves personal credentials and raster modes available.
+ source.onchange=async()=>{
   const next=source.value
   if(next==='esri'||next==='gsi'){raster=next;restore();return}
+  if(next==='cesium'){
+   // Reuse the startup check even if the user selects ion before it finishes.
+   const id=++revision
+   await serverReady
+   if(id!==revision)return
+   if(server==='active'){select(next,'');return}
+   if(ionOption.disabled){limitReached();return}
+  }
   const value=saved(next)
-  if(next==='cesium'&&!value&&server==='active'){select(next,value);return}
   if(!value){
    if(viewer||mode!==raster)restore()
    configure(next)
   }else select(next,value)
  }
- proxyJson('/api/cesium-ion/status').then(data=>{
-  if(data.configured!==true)return
-  server=data.active===true&&data.remaining>0?'active':'limited'
-  updateServer()
-  // A delayed response must not override a user selection or reopen a closed viewer.
-  if(server==='active'&&!revision&&!dialog.open&&!saved('cesium')&&!saved('google')){
-   select('cesium','')
-  }
- },()=>{}) // An undeployed proxy leaves personal credentials and raster modes available.
  return {
   get viewer(){return viewer},
   get tileset(){return tileset},
