@@ -3,17 +3,17 @@
   "name": "Scenary 3",
   "icao": "MIDTOWN",
   "startPad": {
-    "name": "미드타운 광장",
+    "name": "미드타운 옥상",
     "lat": 35.665981826,
     "lon": 139.731385554,
-    "ground_m": 31.2,
+    "ground_m": 270.033,
     "hdg_deg": 195
   },
   "endPad": {
-    "name": "미드타운 광장",
+    "name": "미드타운 옥상",
     "lat": 35.665981826,
     "lon": 139.731385554,
-    "ground_m": 31.2,
+    "ground_m": 270.033,
     "hdg_deg": 195
   },
   "roundTrip": true,

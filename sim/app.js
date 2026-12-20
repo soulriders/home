@@ -864,6 +864,7 @@ function frame(body){
  camera.updateMatrixWorld()
  illuminate(camera)
  environment.update(camera,s,origin,visual)
+ updateGuide()
  maps.render(camera)
  // Start the tile traversal before drawing the opening view.
  if(!firstFrame && performance.now()-loadingSince<2200 &&
@@ -871,6 +872,41 @@ function frame(body){
  renderer.render(scene,camera)
  if(!hud.hidden)overlay(p)
  if(!hud.hidden&&cam===4&&width>=1150&&height>=620&&$('#data').classList.contains('closed'))inset(body)
+}
+// Depth-test the guide against the same PLATEAU scene as the aircraft.
+const guide=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xff77fa,fog:false,toneMapped:false}))
+guide.visible=false
+scene.add(guide)
+let previewWorker,previewRoute,previewFlags,previewLines
+function updateGuide(){
+ guide.visible=false
+ const route=environment.spec.dest
+ if(cam!==4||hud.hidden||!routePlan()?.legs||!route?.tour)return
+ const flags=u[14]&4095,key=[s.large,flags,u[19]].join('/')
+ if(previewRoute!==route||previewFlags!==key){
+  previewRoute=route;previewFlags=key;previewLines=null
+  previewWorker?.terminate()
+  const w=new Worker(new URL('./physics.worker.js',import.meta.url),{type:'module',name:'course-preview'})
+  previewWorker=w
+  w.onmessage=({data})=>{
+   if(w!==previewWorker)return
+   previewLines=data
+   w.terminate();previewWorker=null
+  }
+  const controls=new Float64Array(23)
+  controls.set([0,0,0,0,90,90,+s.large,0,1,1,0,0,0,0,flags&~64,s.large?140:75,0,345,0,u[19],0,0,route.id])
+  w.postMessage({route,controls})
+ }
+ const path=previewLines?.[+s.returning]
+ if(!path?.length)return
+ if(guide.userData.path!==path){
+  guide.userData.path=path
+  guide.geometry.dispose()
+  guide.geometry=new T.BufferGeometry()
+  guide.geometry.setAttribute('position',new T.Float32BufferAttribute(path,3))
+ }
+ guide.position.copy(visual).negate()
+ guide.visible=true
 }
 function overlay(p){
  const c=ctx
@@ -891,27 +927,9 @@ function overlay(p){
   const tour=routePlan()
   if(tour?.legs){
    const base=environment.spec.base
-   const project=([x,z],msl)=>point.set(x,msl-base,z).sub(visual).project(camera)
-   const pathPoint=(p,h)=>{
-    const a=project(p,h)
-    c.lineTo((1+a.x)*width/2,(1-a.y)*height/2)
+   for(const {p:[x,z],alt_m:h,name,aux} of tour.legs){
+    if(!aux)pin(new T.Vector3(x,h-base,z).sub(visual),name,'#ffadfa')
    }
-   c.save();c.lineWidth=2;c.setLineDash([6,4]);c.strokeStyle='#ff77fa'
-   for(const [i,line] of tour.lines.entries()){
-    c.beginPath()
-    pathPoint(line[0],tour.legs[i-1]?.alt_m??base+25)
-    pathPoint(line[1],tour.legs[i]?.alt_m??base+25)
-    c.stroke()
-   }
-   for(const {p:[x,z],alt_m:h,r,name} of tour.legs){
-    if(r){
-     c.beginPath()
-     for(let i=0;i<=96;i++)pathPoint([x+r*Math.cos(i*Math.PI/48),z+r*Math.sin(i*Math.PI/48)],h)
-     c.stroke()
-    }
-    pin(new T.Vector3(x,h-base,z).sub(visual),name,'#ffadfa')
-   }
-   c.restore()
   }
   if(environment.spec.start&&cityControl()&&!u[13]&&flown.length){
    c.save();c.beginPath()

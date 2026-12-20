@@ -63,7 +63,7 @@ function shonanInputs(route){
  const fromPad=back?Math.hypot(s[0]-route.e,s[2]+route.n):range
  // State height is relative to the crossing. Initial VTOL altitude commands
  // are pad-relative until the FDM switches to forward transition (stage 2).
- const lift=back?28:(heavy?45:38)
+ const lift=back?30:(heavy?48:45)
  if(s[1]>=lift+(back?route.ground:0)||fromPad>35)climbing=false
  if(values[7]!==0||values[13]||values[14]&64){
   braking=landing=false
@@ -99,7 +99,7 @@ function shonanInputs(route){
  if(range<.2&&groundSpeed<.55&&s[1]<=20)landing=true
  u[32]=(u[32]&~12288)|((landing?3:2)<<12)
  u[33]=0
- u[37]=Math.min(78,15.6+Math.max(0,range-8)*.95)
+ u[37]=Math.min(78,15.6+18*Math.min(1,range/2)+Math.max(0,range-8)*.95)
  const gain=range<4?Math.min(1,(4-range)/2):0
  u[38]=gain*s[2]
  u[39]=-gain*s[0]
@@ -205,4 +205,37 @@ async function start(){
  s=new Float64Array(fdm.memory.buffer,fdm.output(),81)
  last=performance.now();setInterval(tick,1000/60)
 }
-start()
+
+// Run only in a separate overview worker. No clocks, controls or memory
+// are shared with the vehicle. Use its actual fixed-step guidance, including
+// the return leg, instead of joining pad elevations to landmark centres.
+async function preview({data:{route,controls}}){
+ const wasm=await WebAssembly.instantiateStreaming(fetch(new URL('./flight_fdm.wasm',import.meta.url)),{math:Math})
+ fdm=wasm.instance.exports
+ u=new Float64Array(fdm.memory.buffer,fdm.input(),40)
+ s=new Float64Array(fdm.memory.buffer,fdm.output(),81)
+ routes[route.id]=route
+ values=controls
+ inputs();startRoute()
+ const lines=[[],[]]
+ for(let tick=0;tick<240*3600;tick++){
+  const stopped=s[31]===9&&!!(s[56]&64)
+  if(!stopped&&route.path.departureHeading!=null){inputs();shonanInputs(route)}
+  fdm.step()
+  if(s[31]===11)break
+  if(s[31]===9&&!(s[56]&64)){
+   postMessage(lines)
+   return
+  }
+  if(tick%12||s[31]===9)continue
+  const back=!!(s[56]&128),line=lines[+back]
+  const [x,y,z]=s
+  // Vertical lift and touchdown are marked by the pad itself.
+  const home=Math.hypot(x,z),away=Math.hypot(x-route.e,z+route.n)
+  if((home<5&&y<29.5)||(away<5&&y-route.ground<29.5))continue
+  line.push(x,y,z)
+ }
+ postMessage([[],[]])
+}
+if(self.name==='course-preview')self.onmessage=preview
+else start()
