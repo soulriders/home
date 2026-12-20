@@ -232,7 +232,9 @@ async function preview({data:{route,controls}}){
   const [x,y,z]=s
   // Vertical lift and touchdown are marked by the pad itself.
   const home=Math.hypot(x,z),away=Math.hypot(x-route.e,z+route.n)
-  if((home<5&&y<29.5)||(away<5&&y-route.ground<29.5))continue
+  // The crossing has a sloping street and a wall adjacent to the launch point.
+  const homeDeck=route.path.departureHeading!=null?34:29.5
+  if((home<5&&y<homeDeck)||(away<5&&y-route.ground<29.5))continue
   line.push(x,y,z)
  }
  postMessage([[],[]])
