@@ -355,7 +355,7 @@ function airfield(world){
   if(stats.pending)waiting.add(settle)
   else settle()
  }
- const draco=new DRACOLoader().setDecoderPath('./vendor/').setWorkerLimit(2)
+ const draco=new DRACOLoader().setDecoderPath(new URL('./vendor/',import.meta.url).href).setWorkerLimit(2)
  const $=id=>document.getElementById(id)
  let free=home
  function stream(url,district=false){

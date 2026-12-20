@@ -83,7 +83,7 @@ const label=(ko,en,ja)=>lang==='en'?en:lang==='ja'?ja:ko
 const picker=$('#scene')
 await Promise.all([4,3].map(async n=>{
  const id='scenary-'+n
- const doc=await (await fetch('./scenarios/'+id+'.json')).json()
+ const doc=await (await fetch(new URL('./scenarios/'+id+'.json',import.meta.url))).json()
  localizeRoute(doc)
  scenes[id]=makeScenario(doc,n+2)
  bridge.scenario(scenes[id].dest)
